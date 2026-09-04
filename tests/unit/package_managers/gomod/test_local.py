@@ -1,11 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
 from pathlib import Path
+from unittest import mock
 
 import git
 import pytest
 
-from hermeto.core.errors import FetchError
-from hermeto.core.package_managers.gomod.local import ModuleVersionResolver
+from hermeto.core.constants import Mode
+from hermeto.core.errors import FetchError, NotAGitRepo, UnsupportedFeature
+from hermeto.core.package_managers.gomod.local import (
+    LocalModuleResolver,
+    ModuleVersionResolver,
+    ResolvedLocalModule,
+)
 from hermeto.core.rooted_path import RootedPath
 from hermeto.core.scm import GitRepo
 from hermeto.core.utils import GIT_PRISTINE_ENV
@@ -188,3 +194,54 @@ def test_fetch_tags_fail(repo_remote_with_tag: tuple[RootedPath, RootedPath]) ->
     remote_repo_path, _ = repo_remote_with_tag
     with pytest.raises(FetchError):
         ModuleVersionResolver.from_repo_path(remote_repo_path)
+
+
+@mock.patch.object(ModuleVersionResolver, "from_repo_path")
+def test_reuses_version_resolver_for_modules_in_same_repository(
+    from_repo_path: mock.Mock,
+    rooted_tmp_path_repo: RootedPath,
+) -> None:
+    repo = GitRepo(rooted_tmp_path_repo)
+    repo.create_remote("origin", "https://example.com/example/repository.git")
+
+    version_resolver = mock.Mock(spec=ModuleVersionResolver)
+    version_resolver.get_golang_version.return_value = "v1.0.0"
+    from_repo_path.return_value = version_resolver
+
+    resolver = LocalModuleResolver(rooted_tmp_path_repo)
+    resolver.resolve("example.com/first", rooted_tmp_path_repo.join_within_root("first"))
+    resolver.resolve("example.com/second", rooted_tmp_path_repo.join_within_root("second"))
+
+    from_repo_path.assert_called_once_with(rooted_tmp_path_repo)
+
+
+@mock.patch("hermeto.core.package_managers.gomod.local.get_config")
+def test_resolve_non_git_source_in_permissive_mode(
+    get_config: mock.Mock,
+    rooted_tmp_path: RootedPath,
+) -> None:
+    get_config.return_value.mode = Mode.PERMISSIVE
+    resolver = LocalModuleResolver(rooted_tmp_path)
+
+    resolution = resolver.resolve("example.com/module", rooted_tmp_path)
+
+    assert resolution == ResolvedLocalModule("v0.0.0-19700101000000-000000000000", None)
+
+
+@mock.patch("hermeto.core.package_managers.gomod.local.get_config")
+def test_resolve_non_git_source_in_strict_mode(
+    get_config: mock.Mock,
+    rooted_tmp_path: RootedPath,
+) -> None:
+    get_config.return_value.mode = Mode.STRICT
+    resolver = LocalModuleResolver(rooted_tmp_path)
+
+    with pytest.raises(NotAGitRepo):
+        resolver.resolve("example.com/module", rooted_tmp_path)
+
+
+def test_resolve_source_without_origin_remote(rooted_tmp_path_repo: RootedPath) -> None:
+    resolver = LocalModuleResolver(rooted_tmp_path_repo)
+
+    with pytest.raises(UnsupportedFeature):
+        resolver.resolve("example.com/module", rooted_tmp_path_repo)
