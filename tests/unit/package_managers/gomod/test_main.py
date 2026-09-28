@@ -23,7 +23,7 @@ from hermeto.core.package_managers.gomod.go import (
     Go,
     GoWork,
 )
-from hermeto.core.package_managers.gomod.local import ModuleVersionResolver
+from hermeto.core.package_managers.gomod.local import LocalModuleResolver
 from hermeto.core.package_managers.gomod.main import (
     Module,
     ModuleDict,
@@ -37,6 +37,7 @@ from hermeto.core.package_managers.gomod.main import (
     _create_packages_from_parsed_data,
     _deduplicate_resolved_modules,
     _disable_telemetry,
+    _get_local_module_dir,
     _get_proxy_for_module,
     _parse_go_sum,
     _parse_vendor,
@@ -111,13 +112,12 @@ def test_resolve_gomod_suspicious_symlinks(symlinked_file: str, gomod_request: R
     tmp_path = gomod_request.source_dir.path
     tmp_path.joinpath(symlinked_file).parent.mkdir(parents=True, exist_ok=True)
     tmp_path.joinpath(symlinked_file).symlink_to("/foo")
-    version_resolver = mock.Mock(spec=ModuleVersionResolver)
     go_work = mock.Mock(spec=GoWork)
 
     app_dir = gomod_request.source_dir
 
     with pytest.raises(PathOutsideRoot):
-        _resolve_gomod(app_dir, gomod_request, tmp_path, version_resolver, Go(), go_work)
+        _resolve_gomod(app_dir, gomod_request, tmp_path, Go(), go_work)
 
 
 @pytest.mark.parametrize(
@@ -379,6 +379,7 @@ def test_create_modules_from_parsed_data(
         parsed_modules,
         modules_in_go_sum,
         mock_version_resolver,
+        mock.Mock(spec=LocalModuleResolver),
         go_work,
     )
 
@@ -648,6 +649,15 @@ def test_invalid_local_replacements(tmpdir: Path) -> None:
 
     with pytest.raises(PathOutsideRoot):
         _validate_local_replacements(modules, app_path)
+
+
+class TestGetLocalModuleDir:
+    def test_main_module(self, rooted_tmp_path: RootedPath) -> None:
+        app_dir = rooted_tmp_path.join_within_root("workspace/app")
+        module_dir = rooted_tmp_path.join_within_root("elsewhere/member")
+        module = ParsedModule(path="example.com/member", main=True, dir=str(module_dir))
+
+        assert _get_local_module_dir(module, app_dir) == module_dir
 
 
 @pytest.mark.parametrize(

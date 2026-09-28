@@ -48,7 +48,7 @@ from hermeto.core.package_managers.gomod.go import (
     _ParsedModel,
     _select_toolchain,
 )
-from hermeto.core.package_managers.gomod.local import ModuleVersionResolver
+from hermeto.core.package_managers.gomod.local import LocalModuleResolver, ModuleVersionResolver
 from hermeto.core.package_managers.gomod.utils import _clean_go_modcache, _go_exec_env
 from hermeto.core.rooted_path import RootedPath
 from hermeto.core.scm import GitRepo, GitSourceLocation, get_repo_for_path, get_repo_id
@@ -86,6 +86,7 @@ class ParsedModule(_ParsedModel):
     main: bool = False
     replace: Optional["ParsedModule"] = None
     origin: ParsedOrigin | None = None
+    dir: str | None = None
 
 
 class ParsedPackage(_ParsedModel):
@@ -296,14 +297,40 @@ def _get_proxy_for_module(module: ParsedModule) -> list[str] | None:
     return [p for p in proxies if p != "direct"]
 
 
+def _get_local_module_dir(module: ParsedModule, app_dir: RootedPath) -> RootedPath | None:
+    """Return where a module lives within the request source, or None if it is not local.
+
+    :raises PathOutsideRoot: if the module lives outside the request source
+    """
+    if module.main:
+        if not module.dir:
+            # Should not happen, Go always reports where a main module lives
+            raise RuntimeError(f"Directory was not identified for main module {module.path}")
+        return app_dir.join_within_root(module.dir)
+
+    return None
+
+
 def _create_modules_from_parsed_data(
     main_module_dir: RootedPath,
     parsed_modules: Iterable[ParsedModule],
     modules_in_go_sum: frozenset[ModuleID],
     version_resolver: "ModuleVersionResolver",
+    local_module_resolver: LocalModuleResolver,
     go_work: GoWork | None,
 ) -> list[Module]:
     def _create_module(module: ParsedModule) -> Module:
+        local_dir = _get_local_module_dir(module, main_module_dir)
+        if local_dir is not None:
+            resolution = local_module_resolver.resolve(module.path, local_dir)
+            return Module(
+                name=module.path,
+                version=resolution.version,
+                original_name=module.path,
+                main=True,
+                source=resolution.source,
+            )
+
         mod_id = _get_module_id(module)
         name, version_or_path = mod_id
         original_name = module.path
@@ -448,6 +475,8 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
         else:
             raise
 
+    local_module_resolver = LocalModuleResolver(request.source_dir)
+
     gomod_download_dir = request.output_dir.join_within_root("deps/gomod/pkg/mod/cache/download")
     gomod_download_dir.mkdir(exist_ok=True, parents=True)
 
@@ -471,7 +500,7 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
 
             try:
                 resolve_result = _resolve_gomod(
-                    main_module_dir, request, Path(tmp_dir.name), version_resolver, go, go_work
+                    main_module_dir, request, Path(tmp_dir.name), go, go_work
                 )
             except PackageManagerError:
                 log.error("Failed to fetch gomod dependencies")
@@ -499,19 +528,13 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
                         ),
                     )
 
-            main_module = _create_main_module_from_parsed_data(
-                main_module_dir, resolve_result.parsed_main_module
-            )
-
-            modules = [main_module]
-            modules.extend(
-                _create_modules_from_parsed_data(
-                    main_module_dir,
-                    resolve_result.parsed_modules,
-                    resolve_result.modules_in_go_sum,
-                    version_resolver,
-                    go_work,
-                )
+            modules = _create_modules_from_parsed_data(
+                main_module_dir,
+                [resolve_result.parsed_main_module, *resolve_result.parsed_modules],
+                resolve_result.modules_in_go_sum,
+                version_resolver,
+                local_module_resolver,
+                go_work,
             )
 
             packages = _create_packages_from_parsed_data(modules, resolve_result.parsed_packages)
@@ -556,29 +579,6 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
             EnvironmentVariable(name=key, value=value) for key, value in env_vars_template.items()
         ],
         annotations=annotations,
-    )
-
-
-def _create_main_module_from_parsed_data(
-    main_module_dir: RootedPath, parsed_main_module: ParsedModule
-) -> Module:
-    try:
-        source = _get_source_location(main_module_dir)
-    except NotAGitRepo:
-        if get_config().mode != Mode.PERMISSIVE:
-            raise
-        source = None
-
-    if not parsed_main_module.version:
-        # Should not happen, since the version is always resolved from the Git repo
-        raise RuntimeError(f"Version was not identified for main module at {main_module_dir}")
-
-    return Module(
-        name=parsed_main_module.path,
-        original_name=parsed_main_module.path,
-        version=parsed_main_module.version,
-        main=True,
-        source=source,
     )
 
 
@@ -762,7 +762,6 @@ def _resolve_gomod(
     app_dir: RootedPath,
     request: Request,
     tmp_dir: Path,
-    version_resolver: "ModuleVersionResolver",
     go: Go,
     go_work: GoWork | None,
 ) -> ResolvedGoModule:
@@ -792,9 +791,7 @@ def _resolve_gomod(
         modules_in_go_sum = _determine_which_modules_go_in_go_sum(app_dir, go_work)
         downloaded_modules = _acquire_modules(should_vendor, go, app_dir, go_work, run_params)
 
-        main_module, workspace_modules = _parse_local_modules(
-            go_work, go, run_params, app_dir, version_resolver
-        )
+        main_module, workspace_modules = _parse_local_modules(go_work, go, run_params, app_dir)
 
         deps = _go_list_deps(go, "all", run_params)
         package_modules = [pkg.module for pkg in deps if pkg.module and not pkg.module.main]
@@ -813,7 +810,6 @@ def _parse_local_modules(
     go: Go,
     run_params: dict[str, Any],
     app_dir: RootedPath,
-    version_resolver: "ModuleVersionResolver",
 ) -> tuple[ParsedModule, list[ParsedModule]]:
     """
     Identify and parse the main module and all workspace modules, if they exist.
@@ -826,13 +822,10 @@ def _parse_local_modules(
         app_dir, modules_json_stream
     )
 
-    main_module_path = main_module_dict["Path"]
-    main_module_version = version_resolver.get_golang_version(main_module_path, app_dir)
-
     main_module = ParsedModule(
-        path=main_module_path,
-        version=main_module_version,
+        path=main_module_dict["Path"],
         main=True,
+        dir=main_module_dict["Dir"],
     )
 
     if go_work is not None:

@@ -24,8 +24,8 @@
         "pkg:golang/encoding/json?type=package",
         "pkg:golang/encoding?type=package",
         "pkg:golang/errors?type=package",
-        "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
-        "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
+        "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5%23gomod-package",
+        "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5%23gomod-package",
         "pkg:golang/fmt?type=package",
         "pkg:golang/github.com/sirupsen/logrus@v1.9.3?type=module",
         "pkg:golang/github.com/sirupsen/logrus@v1.9.3?type=package",
@@ -446,7 +446,7 @@
       "type": "library"
     },
     {
-      "bom-ref": "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
+      "bom-ref": "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5%23gomod-package",
       "name": "example.com/greetings",
       "properties": [
         {
@@ -454,12 +454,12 @@
           "value": "hermeto"
         }
       ],
-      "purl": "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
+      "purl": "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5%23gomod-package",
       "type": "library",
       "version": "v0.0.0-19700101000000-de2838e3dae3"
     },
     {
-      "bom-ref": "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
+      "bom-ref": "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5%23gomod-package",
       "name": "example.com/greetings",
       "properties": [
         {
@@ -467,7 +467,7 @@
           "value": "hermeto"
         }
       ],
-      "purl": "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
+      "purl": "pkg:golang/example.com/greetings@v0.0.0-19700101000000-de2838e3dae3?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5%23gomod-package",
       "type": "library",
       "version": "v0.0.0-19700101000000-de2838e3dae3"
     },
