@@ -442,6 +442,50 @@ def test_module_to_component(module: Module, expected_component: Component) -> N
 
 
 @pytest.mark.parametrize(
+    ("module", "relative_path", "expected_purl"),
+    [
+        pytest.param(
+            Module(
+                name="example.com/local-library",
+                version="v2.0.0",
+                original_name="example.com/local-library",
+                source=GitSourceLocation(
+                    RepoID("https://github.com/acme/application.git", GIT_REF),
+                    RootedPath("/source-repo"),
+                ),
+            ),
+            "",
+            (
+                "pkg:golang/example.com/local-library@v2.0.0?"
+                f"type=package&vcs_url=git%2Bhttps://github.com/acme/application.git%40{GIT_REF}"
+            ),
+            id="local-module-root-package",
+        ),
+        pytest.param(
+            Module(
+                name="example.com/local-library",
+                version="v2.0.0",
+                original_name="example.com/local-library",
+                source=GitSourceLocation(
+                    RepoID("https://github.com/acme/application.git", GIT_REF),
+                    RootedPath("/source-repo").join_within_root("local-library"),
+                ),
+            ),
+            "sub",
+            (
+                "pkg:golang/example.com/local-library/sub@v2.0.0?"
+                "type=package&vcs_url=git%2Bhttps://github.com/acme/application.git%40"
+                f"{GIT_REF}%23local-library/sub"
+            ),
+            id="local-subpackage",
+        ),
+    ],
+)
+def test_package_purl(module: Module, relative_path: str, expected_purl: str) -> None:
+    assert Package(relative_path=relative_path, module=module).purl == expected_purl
+
+
+@pytest.mark.parametrize(
     "proxy_url, has_origin, expected_proxies",
     [
         ("https://goproxy.corp.example.com,direct", True, None),
