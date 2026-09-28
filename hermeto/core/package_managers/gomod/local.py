@@ -28,19 +28,17 @@ class ResolvedLocalModule(NamedTuple):
     source: GitSourceLocation | None
 
 
-class ModuleVersionResolver:
+class _ModuleVersionResolver:
     """Resolves the versions of Go modules in a git repository."""
 
-    _DUMMY_PSEUDO_VERSION = "v0.0.0-19700101000000-000000000000"
-
     def __init__(self, repo: GitRepo, commit: git.objects.commit.Commit):
-        """Initialize a ModuleVersionResolver for the provided Repo."""
+        """Initialize a version resolver for the provided Repo."""
         self._repo = repo
         self._commit = commit
 
     @classmethod
     def from_repo_path(cls, repo_path: RootedPath) -> Self:
-        """Fetch tags from a git Repo and return a ModuleVersionResolver."""
+        """Fetch tags from a git Repo and return a version resolver."""
         repo = GitRepo(repo_path)
         commit = repo.commit(repo.rev_parse("HEAD").hexsha)
         try:
@@ -62,14 +60,6 @@ class ModuleVersionResolver:
             )
 
         return cls(repo, commit)
-
-    @classmethod
-    def from_non_git_source(cls) -> Self:
-        """Return a resolver for non-git sources that produces a dummy pseudo-version."""
-        resolver = cls.__new__(cls)
-        resolver._repo = None  # type: ignore[assignment]
-        resolver._commit = None  # type: ignore[assignment]
-        return resolver
 
     @cached_property
     def _commit_tags(self) -> list[str]:
@@ -142,9 +132,6 @@ class ModuleVersionResolver:
         :param app_dir: the path to the module directory
         :return: a version as `go list` would provide
         """
-        if self._repo is None or self._commit is None:
-            return self._DUMMY_PSEUDO_VERSION
-
         # If the module is version v2 or higher, the major version of the module is included as /vN at
         # the end of the module path. If the module is version v0 or v1, the major version is omitted
         # from the module path.
@@ -355,7 +342,7 @@ class LocalModuleResolver:
     def __init__(self, source_dir: RootedPath) -> None:
         """Initialize a resolver for the source tree in a request."""
         self._source_dir = source_dir
-        self._version_resolvers: dict[Path, ModuleVersionResolver] = {}
+        self._version_resolvers: dict[Path, _ModuleVersionResolver] = {}
 
     def resolve(
         self,
@@ -390,10 +377,10 @@ class LocalModuleResolver:
             return False
         return True
 
-    def _get_version_resolver(self, repo_root: RootedPath) -> ModuleVersionResolver:
+    def _get_version_resolver(self, repo_root: RootedPath) -> _ModuleVersionResolver:
         """Return the cached version resolver for a repository, creating it if needed."""
         version_resolver = self._version_resolvers.get(repo_root.path)
         if version_resolver is None:
-            version_resolver = ModuleVersionResolver.from_repo_path(repo_root)
+            version_resolver = _ModuleVersionResolver.from_repo_path(repo_root)
             self._version_resolvers[repo_root.path] = version_resolver
         return version_resolver

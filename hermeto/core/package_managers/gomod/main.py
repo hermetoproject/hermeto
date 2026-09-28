@@ -48,10 +48,10 @@ from hermeto.core.package_managers.gomod.go import (
     _ParsedModel,
     _select_toolchain,
 )
-from hermeto.core.package_managers.gomod.local import LocalModuleResolver, ModuleVersionResolver
+from hermeto.core.package_managers.gomod.local import LocalModuleResolver
 from hermeto.core.package_managers.gomod.utils import _clean_go_modcache, _go_exec_env
 from hermeto.core.rooted_path import RootedPath
-from hermeto.core.scm import GitRepo, GitSourceLocation, get_repo_for_path, get_repo_id
+from hermeto.core.scm import GitSourceLocation, get_repo_for_path
 from hermeto.core.utils import GIT_PRISTINE_ENV, load_json_stream
 from hermeto.interface.logging import EnforcingModeLoggerAdapter
 
@@ -214,12 +214,6 @@ def _vcs_url_if_needed(module: Module) -> dict[str, str]:
     return dict()
 
 
-def _get_source_location(path: RootedPath) -> GitSourceLocation:
-    """Return the repository-root source location containing a path."""
-    repo = GitRepo(path.path, search_parent_directories=True)
-    return GitSourceLocation(get_repo_id(repo), RootedPath(repo.working_dir))
-
-
 class StandardPackage(NamedTuple):
     """A package from Go standard lib used in the SBOM generation.
 
@@ -291,7 +285,9 @@ def _get_proxy_for_module(module: ParsedModule) -> list[str] | None:
     return [p for p in proxies if p != "direct"]
 
 
-def _get_local_module_dir(module: ParsedModule, app_dir: RootedPath) -> RootedPath | None:
+def _get_local_module_dir(
+    module: ParsedModule, app_dir: RootedPath, go_work: GoWork | None
+) -> RootedPath | None:
     """Return where a module lives within the request source, or None if it is not local.
 
     :raises PathOutsideRoot: if the module lives outside the request source
@@ -302,6 +298,16 @@ def _get_local_module_dir(module: ParsedModule, app_dir: RootedPath) -> RootedPa
             raise RuntimeError(f"Directory was not identified for main module {module.path}")
         return app_dir.join_within_root(module.dir)
 
+    if (replacement := module.replace) is not None and replacement.version is None:
+        # module/name v1.0.0 => ./local/path
+        # Go reports an absolute Dir; vendor/modules.txt only has a replacement path.
+        # In workspace mode, Go rebases relative replacements to the go.work directory,
+        # including those originally declared in a workspace member's go.mod.
+        replacement_base = (
+            go_work.rooted_path.join_within_root("..") if go_work is not None else app_dir
+        )
+        return replacement_base.join_within_root(replacement.dir or replacement.path)
+
     return None
 
 
@@ -309,12 +315,11 @@ def _create_modules_from_parsed_data(
     main_module_dir: RootedPath,
     parsed_modules: Iterable[ParsedModule],
     modules_in_go_sum: frozenset[ModuleID],
-    version_resolver: "ModuleVersionResolver",
     local_module_resolver: LocalModuleResolver,
     go_work: GoWork | None,
 ) -> list[Module]:
     def _create_module(module: ParsedModule) -> Module:
-        local_dir = _get_local_module_dir(module, main_module_dir)
+        local_dir = _get_local_module_dir(module, main_module_dir, go_work)
         if local_dir is not None:
             resolution = local_module_resolver.resolve(module.path, local_dir)
             return Module(
@@ -325,36 +330,26 @@ def _create_modules_from_parsed_data(
             )
 
         mod_id = _get_module_id(module)
-        name, version_or_path = mod_id
-        original_name = module.path
+        name, version = mod_id
         missing_hash_in_file = None
 
-        source, proxy = None, None
-        if not version_or_path.startswith("."):
-            version = version_or_path
-            proxy = _get_proxy_for_module(module)
+        proxy = _get_proxy_for_module(module)
 
-            if mod_id not in modules_in_go_sum:
-                if go_work:
-                    go_work_subpath = go_work.rooted_path.subpath_from_root
-                    missing_hash_in_file = go_work_subpath.parent / "go.work.sum"
-                else:
-                    missing_hash_in_file = main_module_dir.subpath_from_root / "go.sum"
+        if mod_id not in modules_in_go_sum:
+            if go_work:
+                go_work_subpath = go_work.rooted_path.subpath_from_root
+                missing_hash_in_file = go_work_subpath.parent / "go.work.sum"
+            else:
+                missing_hash_in_file = main_module_dir.subpath_from_root / "go.sum"
 
-                log.warning("checksum not found in %s: %s@%s", missing_hash_in_file, name, version)
-        else:
-            # module/name v1.0.0 => ./local/path
-            resolved_replacement_path = main_module_dir.join_within_root(version_or_path)
-            version = version_resolver.get_golang_version(module.path, resolved_replacement_path)
-            source = _get_source_location(main_module_dir)
+            log.warning("checksum not found in %s: %s@%s", missing_hash_in_file, name, version)
 
         return Module(
             name=name,
             version=version,
-            original_name=original_name,
+            original_name=module.path,
             missing_hash_in_file=missing_hash_in_file,
             proxy=proxy,
-            source=source,
         )
 
     return [_create_module(module) for module in parsed_modules]
@@ -458,14 +453,6 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
     components: list[Component] = []
     annotations: list[Annotation] = []
 
-    try:
-        version_resolver = ModuleVersionResolver.from_repo_path(request.source_dir)
-    except NotAGitRepo:
-        if enforcing_mode == Mode.PERMISSIVE:
-            version_resolver = ModuleVersionResolver.from_non_git_source()
-        else:
-            raise
-
     local_module_resolver = LocalModuleResolver(request.source_dir)
 
     gomod_download_dir = request.output_dir.join_within_root("deps/gomod/pkg/mod/cache/download")
@@ -523,7 +510,6 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
                 main_module_dir,
                 [resolve_result.parsed_main_module, *resolve_result.parsed_modules],
                 resolve_result.modules_in_go_sum,
-                version_resolver,
                 local_module_resolver,
                 go_work,
             )
@@ -788,7 +774,7 @@ def _resolve_gomod(
         package_modules = [pkg.module for pkg in deps if pkg.module and not pkg.module.main]
         package_modules.extend(workspace_modules)
         all_modules = _deduplicate_resolved_modules(package_modules, downloaded_modules)
-        _validate_local_replacements(all_modules, app_dir)
+        _validate_local_modules(all_modules, app_dir, go_work)
 
         log.info("Retrieving the list of packages")
         all_packages = _parse_packages(go_work, go, run_params)
@@ -968,11 +954,12 @@ class GoCacheTemporaryDirectory(tempfile.TemporaryDirectory):
             super().__exit__(exc, value, tb)
 
 
-def _validate_local_replacements(modules: Iterable[ParsedModule], app_path: RootedPath) -> None:
-    """Check that local replacements point to paths within app_path."""
+def _validate_local_modules(
+    modules: Iterable[ParsedModule], app_path: RootedPath, go_work: GoWork | None = None
+) -> None:
+    """Check that local modules point to paths within the request source."""
     for module in modules:
-        if module.replace and module.replace.path.startswith("."):
-            app_path.join_within_root(module.replace.path)
+        _get_local_module_dir(module, app_path, go_work)
 
 
 def _parse_vendor(context_dir: RootedPath) -> Iterable[ParsedModule]:

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Directory-qualified tags expose replacements resolved against the wrong module root.
+tags:
+  - workspace_modules/workspace-dep/v1.2.3
+  - workspace_modules/module-dep/v1.4.5
