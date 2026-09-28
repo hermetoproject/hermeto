@@ -116,23 +116,19 @@ class Module(NamedTuple):
     name: the resolved name for this module
     original_name: module's name as written in go.mod, before any replacement
     version: the resolved version for this module
-    main: if this is the main module in the repository subpath that is being processed
     missing_hash_in_file: path (relative to repository root) to the go.sum file which should have
         had a checksum for this module but didn't
     proxy: the list of custom proxy URLs used to fetch this module, or None if the module was
         fetched directly from VCS or only via the canonical Go proxy (proxy.golang.org).
     source: optional GitSourceLocation to carry data necessary to construct vcs_url
-    local_replace: a flag to mark Modules which were obtained via a replace with a local path.
     """
 
     name: str
     original_name: str
     version: str
-    main: bool = False
     missing_hash_in_file: Path | None = None
     proxy: list[str] | None = None
     source: GitSourceLocation | None = None
-    local_replace: bool = False
 
     @property
     def purl(self) -> str:
@@ -211,11 +207,9 @@ class Package(NamedTuple):
 
 def _vcs_url_if_needed(module: Module) -> dict[str, str]:
     """Determine whether a vcs_url qualifier is necessary and provide one."""
-    if (module.main or module.local_replace) and (module.source is not None):
-        # The main module is always consumed from a local filesystem and it is always
-        # a clone of a repository, thus adding vcs_url to it.
-        # Local replaces need a vcs_url as well and are supposed to be consumed from the file
-        # system too.
+    if module.source is not None:
+        # Locally sourced modules are consumed from a Git working tree, so their repository
+        # provenance needs to be included in the PURL.
         return {"vcs_url": module.source.as_vcs_url_qualifier()}
     return dict()
 
@@ -327,7 +321,6 @@ def _create_modules_from_parsed_data(
                 name=module.path,
                 version=resolution.version,
                 original_name=module.path,
-                main=True,
                 source=resolution.source,
             )
 
@@ -336,7 +329,7 @@ def _create_modules_from_parsed_data(
         original_name = module.path
         missing_hash_in_file = None
 
-        source, proxy, local_replace = None, None, False
+        source, proxy = None, None
         if not version_or_path.startswith("."):
             version = version_or_path
             proxy = _get_proxy_for_module(module)
@@ -353,7 +346,6 @@ def _create_modules_from_parsed_data(
             # module/name v1.0.0 => ./local/path
             resolved_replacement_path = main_module_dir.join_within_root(version_or_path)
             version = version_resolver.get_golang_version(module.path, resolved_replacement_path)
-            local_replace = True
             source = _get_source_location(main_module_dir)
 
         return Module(
@@ -362,7 +354,6 @@ def _create_modules_from_parsed_data(
             original_name=original_name,
             missing_hash_in_file=missing_hash_in_file,
             proxy=proxy,
-            local_replace=local_replace,
             source=source,
         )
 
@@ -829,7 +820,10 @@ def _parse_local_modules(
     )
 
     if go_work is not None:
-        workspace_modules = [_parse_workspace_module(go_work, ws) for ws in workspace_dict_list]
+        # Go treats every workspace member as a main module
+        workspace_modules = [
+            ParsedModule(path=ws["Path"], main=True, dir=ws["Dir"]) for ws in workspace_dict_list
+        ]
     return main_module, workspace_modules
 
 
@@ -859,25 +853,6 @@ def _process_modules_json_stream(
         raise RuntimeError('Failed to find the main module info in the "go list -m -json" output.')
 
     return main_module, module_list
-
-
-def _parse_workspace_module(go_work: GoWork, module: ModuleDict) -> ParsedModule:
-    """Create a ParsedModule from a listed workspace.
-
-    The replacement info returned will always be relative to the go.work file path.
-    """
-    # there's only ever going to be a single match
-    for wp in go_work.workspace_paths:
-        if str(wp) == module["Dir"]:
-            break
-    else:
-        # This should be impossible
-        raise RuntimeError(f"Failed to match a module based on '{module['Dir']}'")
-
-    return ParsedModule(
-        path=module["Path"],
-        replace=ParsedModule(path=f"./{wp.relative_to(go_work.path.parent)}"),
-    )
 
 
 def _parse_go_sum_from_workspaces(

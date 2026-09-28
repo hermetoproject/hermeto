@@ -350,14 +350,12 @@ def test_create_modules_from_parsed_data(
             name="github.com/some-org/this-other-module",
             version="v1.5.0",
             original_name="github.com/some-org/this-other-module",
-            local_replace=True,
             source=source,
         ),
         Module(
             name="github.com/some-org/yet-another-module",
             version="v1.5.0",
             original_name="github.com/some-org/yet-another-module",
-            local_replace=True,
             source=source,
         ),
     ]
@@ -415,7 +413,6 @@ def test_create_modules_from_parsed_data(
                 name="example.com/project",
                 version="v1.5.0",
                 original_name="example.com/project",
-                main=True,
                 source=GitSourceLocation(
                     RepoID("https://github.com/acme/project.git", GIT_REF),
                     RootedPath("/source-repo"),
@@ -429,7 +426,7 @@ def test_create_modules_from_parsed_data(
                     f"type=module&vcs_url=git%2Bhttps://github.com/acme/project.git%40{GIT_REF}"
                 ),
             ),
-            id="main-module-with-distinct-repository",
+            id="local-module-with-distinct-repository",
         ),
     ],
 )
@@ -475,7 +472,6 @@ def test_create_packages_from_parsed_data() -> None:
             name="github.com/my-org/my-repo",
             version="v1.5.0",
             original_name="github.com/my-org/my-repo",
-            main=True,
         ),
         Module(
             name="github.com/my-org/my-repo/child-module",
@@ -539,7 +535,6 @@ def test_create_packages_from_parsed_data() -> None:
                 name="github.com/my-org/my-repo",
                 version="v1.5.0",
                 original_name="github.com/my-org/my-repo",
-                main=True,
             ),
         ),
         Package(
