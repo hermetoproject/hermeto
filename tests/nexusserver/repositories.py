@@ -6,6 +6,30 @@ from typing import Any
 
 
 @dataclass
+class GroupRepositoryConfig:
+    """Base configuration for a group repository."""
+
+    name: str
+    member_names: list[str]
+    format: str
+    strict_content_type_validation: bool = True
+
+    def to_api_payload(self) -> dict[str, Any]:
+        """Convert to a Nexus group repository creation payload."""
+        return {
+            "name": self.name,
+            "online": True,
+            "storage": {
+                "blobStoreName": "default",
+                "strictContentTypeValidation": (self.strict_content_type_validation),
+            },
+            "group": {
+                "memberNames": self.member_names,
+            },
+        }
+
+
+@dataclass
 class ProxyRepositoryConfig:
     """Base configuration for a proxy repository."""
 
@@ -40,6 +64,41 @@ class ProxyRepositoryConfig:
                 "autoBlock": True,
             },
         }
+
+
+@dataclass
+class HostedRepositoryConfig:
+    """Base configuration for a hosted repository."""
+
+    name: str
+    format: str
+    strict_content_type_validation: bool = True
+
+    def to_api_payload(self) -> dict[str, Any]:
+        """Convert to a Nexus hosted repository creation payload."""
+        return {
+            "name": self.name,
+            "online": True,
+            "storage": {
+                "blobStoreName": "default",
+                "strictContentTypeValidation": (self.strict_content_type_validation),
+                "writePolicy": "ALLOW",
+            },
+        }
+
+
+@dataclass
+class PypiGroupConfig(GroupRepositoryConfig):
+    """Configuration for a PyPI group repository."""
+
+    format: str = field(default="pypi", init=False)
+
+
+@dataclass
+class PypiHostedConfig(HostedRepositoryConfig):
+    """Configuration for a PyPI hosted repository."""
+
+    format: str = field(default="pypi", init=False)
 
 
 @dataclass
@@ -107,4 +166,12 @@ DEFAULT_REPOSITORIES: list[ProxyRepositoryConfig] = [
         remote_url="https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi9/9",
     ),
     UvProxyConfig(name="uv-proxy", remote_url="https://pypi.org"),
+]
+DEFAULT_HOSTED_REPOSITORIES: list[HostedRepositoryConfig] = [PypiHostedConfig(name="pypi-hosted")]
+
+DEFAULT_GROUP_REPOSITORIES: list[GroupRepositoryConfig] = [
+    PypiGroupConfig(
+        name="pypi-group",
+        member_names=["pypi-hosted", "pypi-proxy"],
+    ),
 ]
