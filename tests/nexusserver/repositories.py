@@ -155,7 +155,7 @@ class UvProxyConfig(ProxyRepositoryConfig):
     format: str = field(default="pypi", init=False)
 
 
-DEFAULT_REPOSITORIES: list[ProxyRepositoryConfig] = [
+DEFAULT_PROXY_REPOSITORIES: list[ProxyRepositoryConfig] = [
     BundlerProxyConfig(name="rubygems-proxy", remote_url="https://rubygems.org"),
     NpmProxyConfig(name="npm-proxy", remote_url="https://registry.npmjs.org"),
     PypiProxyConfig(name="pypi-proxy", remote_url="https://pypi.org"),
