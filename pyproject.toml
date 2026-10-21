@@ -44,6 +44,7 @@ dev = [
   "typing-extensions",
 ]
 test = [
+  "maturin==1.14",
   "filelock",
   "jsonschema",
   "podman-compose",
