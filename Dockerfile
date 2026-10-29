@@ -1,6 +1,6 @@
 FROM registry.access.redhat.com/ubi10@sha256:bc438ecdd7990b290f981020d3b013ce9e6b632860284355ff6d4cf80f91677c AS ubi
 FROM mirror.gcr.io/library/golang:1.27.4-alpine AS golang
-FROM mirror.gcr.io/library/node:24.23-bookworm-slim AS node
+FROM mirror.gcr.io/library/node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS node
 FROM mirror.gcr.io/library/rust:1.97.1-slim-bookworm AS rust
 
 ########################
@@ -12,6 +12,7 @@ RUN dnf -y install \
     --nodocs \
     git-core \
     jq \
+    libatomic \
     python3.12 \
     rubygem-bundler \
     rubygem-json \
