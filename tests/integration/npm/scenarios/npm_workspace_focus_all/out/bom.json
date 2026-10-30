@@ -1,0 +1,176 @@
+{
+  "annotations": [
+    {
+      "annotator": {
+        "organization": {
+          "name": "red hat"
+        }
+      },
+      "subjects": [
+        "pkg:npm/%40workspace/client@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96#packages/client",
+        "pkg:npm/%40workspace/common@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96#packages/common",
+        "pkg:npm/%40workspace/server@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96#packages/server",
+        "pkg:npm/is-number@6.0.0",
+        "pkg:npm/is-number@7.0.0",
+        "pkg:npm/is-odd@3.0.1",
+        "pkg:npm/left-pad@1.3.0",
+        "pkg:npm/ms@2.1.3",
+        "pkg:npm/npm-workspace-focus@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96",
+        "pkg:npm/semver@7.7.2"
+      ],
+      "text": "hermeto:backend:npm",
+      "timestamp": "2025-01-01T00:00:00Z"
+    }
+  ],
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:npm/%40workspace/client@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96#packages/client",
+      "name": "@workspace/client",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:npm/%40workspace/client@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96#packages/client",
+      "type": "library",
+      "version": "1.0.0"
+    },
+    {
+      "bom-ref": "pkg:npm/%40workspace/common@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96#packages/common",
+      "name": "@workspace/common",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:npm/%40workspace/common@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96#packages/common",
+      "type": "library",
+      "version": "1.0.0"
+    },
+    {
+      "bom-ref": "pkg:npm/%40workspace/server@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96#packages/server",
+      "name": "@workspace/server",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:npm/%40workspace/server@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96#packages/server",
+      "type": "library",
+      "version": "1.0.0"
+    },
+    {
+      "bom-ref": "pkg:npm/is-number@6.0.0",
+      "name": "is-number",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:npm/is-number@6.0.0",
+      "type": "library",
+      "version": "6.0.0"
+    },
+    {
+      "bom-ref": "pkg:npm/is-number@7.0.0",
+      "name": "is-number",
+      "properties": [
+        {
+          "name": "cdx:npm:package:development",
+          "value": "true"
+        },
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:npm/is-number@7.0.0",
+      "type": "library",
+      "version": "7.0.0"
+    },
+    {
+      "bom-ref": "pkg:npm/is-odd@3.0.1",
+      "name": "is-odd",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:npm/is-odd@3.0.1",
+      "type": "library",
+      "version": "3.0.1"
+    },
+    {
+      "bom-ref": "pkg:npm/left-pad@1.3.0",
+      "name": "left-pad",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:npm/left-pad@1.3.0",
+      "type": "library",
+      "version": "1.3.0"
+    },
+    {
+      "bom-ref": "pkg:npm/ms@2.1.3",
+      "name": "ms",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:npm/ms@2.1.3",
+      "type": "library",
+      "version": "2.1.3"
+    },
+    {
+      "bom-ref": "pkg:npm/npm-workspace-focus@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96",
+      "name": "npm-workspace-focus",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:npm/npm-workspace-focus@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403a917bf4396ecd28db084bb7897a64420d8eed96",
+      "type": "library",
+      "version": "1.0.0"
+    },
+    {
+      "bom-ref": "pkg:npm/semver@7.7.2",
+      "name": "semver",
+      "properties": [
+        {
+          "name": "cdx:npm:package:development",
+          "value": "true"
+        },
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:npm/semver@7.7.2",
+      "type": "library",
+      "version": "7.7.2"
+    }
+  ],
+  "metadata": {
+    "tools": [
+      {
+        "name": "hermeto",
+        "vendor": "red hat"
+      }
+    ]
+  },
+  "specVersion": "1.6",
+  "version": 1
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@workspace/server",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "dependencies": {
+    "left-pad": "1.3.0"
+  }
+}

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-only
+FROM mirror.gcr.io/library/node:24.18-bookworm-slim
+
+RUN if getent hosts www.google.com; then echo "Has network access!"; exit 1; fi
+
+WORKDIR /src
+
+RUN . /tmp/hermeto.env && \
+    test ! -e /tmp/hermeto-output/deps/npm/left-pad-1.3.0.tgz && \
+    npm ci --workspace packages/client --include-workspace-root --offline --ignore-scripts && \
+    npm run build && \
+    test ! -e node_modules/left-pad && \
+    test ! -e node_modules/@workspace/server
