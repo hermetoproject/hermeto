@@ -9,8 +9,9 @@ should be implemented in other modules.
 import logging
 import re
 from collections import UserDict
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, NamedTuple, Self, TypedDict
+from typing import Any, Self, TypedDict
 
 import semver
 import yaml
@@ -18,6 +19,7 @@ import yaml
 from hermeto import APP_NAME
 from hermeto.core.errors import LockfileNotFound, PackageRejected, PathOutsideRoot, UnexpectedFormat
 from hermeto.core.package_managers.javascript.package_json import PackageJson
+from hermeto.core.package_managers.javascript.yarn_toolchain import Yarn
 from hermeto.core.rooted_path import RootedPath
 
 log = logging.getLogger(__name__)
@@ -72,12 +74,27 @@ class YarnRc(UserDict):
         return cls(file_path, yarnrc_data)
 
 
-class Project(NamedTuple):
+@dataclass
+class Project:
     """A directory containing yarn sources."""
 
     source_dir: RootedPath
     yarn_rc: YarnRc
     package_json: PackageJson
+    # Runtime configuration is assigned only after the selected release is verified.
+    _yarn: Yarn | None = field(default=None, init=False, repr=False, compare=False)
+
+    @property
+    def yarn(self) -> Yarn:
+        """Return the configured Yarn toolchain."""
+        if self._yarn is None:
+            raise RuntimeError("Configure the Yarn toolchain before using it.")
+        return self._yarn
+
+    @yarn.setter
+    def yarn(self, toolchain: Yarn) -> None:
+        """Attach the configured Yarn toolchain."""
+        self._yarn = toolchain
 
     @property
     def is_zero_installs(self) -> bool:
@@ -121,10 +138,10 @@ class Project(NamedTuple):
 
     @classmethod
     def from_source_dir(cls, source_dir: RootedPath) -> Self:
-        """Create a Project from a sources directory path.
+        """Create a Project from a sources directory path without configuring Yarn.
 
-        Validates yarnrc paths, rejects zero-installs, and requires a lockfile
-        so a returned Project is already known-valid for hermeto.
+        Validates yarnrc paths, rejects zero-installs, and requires a lockfile.
+        The selected toolchain must be verified and assigned before accessing yarn.
         """
         yarn_rc_path = source_dir.join_within_root(".yarnrc.yml")
 
@@ -221,15 +238,27 @@ def get_semver_from_yarn_path(yarn_path: str | None) -> semver.version.Version |
 
 
 def get_semver_from_package_manager(
-    package_manager: str | None,
+    package_manager: Any,
 ) -> semver.version.Version | None:
     """Parse packageManager from package.json and return a semver Version if possible.
 
+    >>> get_semver_from_package_manager(False)  # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+        ...
+    hermeto.core.errors.UnexpectedFormat: ...
+
     :raises UnexpectedFormat:
+        if packageManager is neither a string nor None
         if packageManager doesn't match the name@semver format
         if packageManager does not specify yarn
         if packageManager version is not a valid semver
     """
+    if package_manager is not None and not isinstance(package_manager, str):
+        raise UnexpectedFormat(
+            "packageManager in package.json must be a string",
+            solution='Use the format "yarn@<version>" with an exact supported Yarn version.',
+        )
+
     if not package_manager:
         return None
 

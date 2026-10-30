@@ -20,6 +20,7 @@ from hermeto.core.package_managers.javascript.yarn.project import (
     get_semver_from_package_manager,
     get_semver_from_yarn_path,
 )
+from hermeto.core.package_managers.javascript.yarn_toolchain import Yarn
 from hermeto.core.rooted_path import PathOutsideRoot, RootedPath
 
 VALID_YARNRC_FILE = """cacheFolder: ./.custom/cache
@@ -215,6 +216,20 @@ def test_parse_project_folder_without_yarnrc(rooted_tmp_path: RootedPath) -> Non
 def test_parse_empty_folder(rooted_tmp_path: RootedPath) -> None:
     with pytest.raises(LockfileNotFound):
         Project.from_source_dir(rooted_tmp_path)
+
+
+def test_project_yarn_is_available_only_after_configuration(rooted_tmp_path: RootedPath) -> None:
+    _prepare_package_json_file(rooted_tmp_path, VALID_PACKAGE_JSON_FILE)
+    _prepare_lockfile(rooted_tmp_path)
+    project = Project.from_source_dir(rooted_tmp_path)
+
+    with pytest.raises(RuntimeError):
+        _ = project.yarn
+
+    yarn = Yarn(rooted_tmp_path.path / "yarn.js", install_dir=rooted_tmp_path.path)
+    project.yarn = yarn
+
+    assert project.yarn is yarn
 
 
 def test_parsing_cache_folder_that_resolves_outside_of_the_repository(

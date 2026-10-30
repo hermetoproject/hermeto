@@ -6,13 +6,14 @@ It also provides basic utility functions. The main logic to resolve and prefetch
 the dependencies should be implemented in other modules.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Self
 
 from pyarn import lockfile  # type: ignore
 
 from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound, PackageRejected
 from hermeto.core.package_managers.javascript.package_json import PackageJson
+from hermeto.core.package_managers.javascript.yarn_toolchain import Yarn
 from hermeto.core.rooted_path import RootedPath
 
 
@@ -52,12 +53,26 @@ class YarnLock:
         return cls(yarn_lockfile.data, yarn_lockfile)
 
 
-@dataclass(frozen=True)
+@dataclass
 class Project:
     """Minimally, a directory containing yarn sources and parsed package.json."""
 
     source_dir: RootedPath
     package_json: PackageJson
+    # Runtime configuration is assigned only after the selected release is verified.
+    _yarn: Yarn | None = field(default=None, init=False, repr=False, compare=False)
+
+    @property
+    def yarn(self) -> Yarn:
+        """Return the configured Yarn toolchain."""
+        if self._yarn is None:
+            raise RuntimeError("Configure the Yarn toolchain before using it.")
+        return self._yarn
+
+    @yarn.setter
+    def yarn(self, toolchain: Yarn) -> None:
+        """Attach the configured Yarn toolchain."""
+        self._yarn = toolchain
 
     @property
     def is_pnp_install(self) -> bool:
@@ -78,6 +93,9 @@ class Project:
 
     @classmethod
     def from_source_dir(cls, source_dir: RootedPath) -> Self:
-        """Create a Project from a sources directory path."""
+        """Create a Project from a sources directory path without configuring Yarn.
+
+        The selected toolchain must be verified and assigned before accessing yarn.
+        """
         package_json = PackageJson.from_dir(source_dir.path)
         return cls(source_dir, package_json)
