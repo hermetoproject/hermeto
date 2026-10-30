@@ -1,0 +1,13 @@
+{
+  "name": "npm-workspace-focus",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "workspaces": ["packages/client", "packages/common", "packages/server"],
+  "scripts": {
+    "build": "semver 1.2.3 && npm run build --workspace packages/client"
+  },
+  "devDependencies": {
+    "semver": "7.7.2"
+  }
+}

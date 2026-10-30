@@ -3,6 +3,7 @@
 See also the [npm docs][]
 
 - [Specifying packages to process](#specifying-packages-to-process)
+  - [Selecting workspaces](#selecting-workspaces)
 - [Project files](#project-files)
   - [Dependencies](#dependencies)
 - [Using fetched dependencies](#using-fetched-dependencies)
@@ -45,6 +46,40 @@ where 'JSON input' is
 ```
 
 or more simply by just invoking `hermeto fetch-deps npm`.
+
+### Selecting workspaces
+
+For a project using npm workspaces, the optional `workspaces` field limits the
+downloaded dependencies and SBOM components to the selected workspaces, the root
+project's dependencies, and their transitive dependencies:
+
+```json
+{"path": ".", "type": "npm", "workspaces": ["client", "common"]}
+```
+
+Entries must be **workspace directory paths relative to `path`**, as recorded in
+the lockfile, not package names. For example, use `packages/client` rather than
+`@example/client`. Unknown paths and an empty list are rejected. Omit the field
+or set it to `null` to preserve the default behavior of including all packages.
+
+Workspace dependencies are read from the lockfile, including dependencies on
+other workspaces. A workspace reached through another workspace's dependencies
+is retained even if it was not explicitly selected, and its manifest is updated
+by `inject-files` as well.
+
+After fetching dependencies and running `inject-files`, install using the same
+workspace selection and include the root project:
+
+```shell
+npm ci -w client -w common --include-workspace-root --offline
+npm run build
+```
+
+The `--include-workspace-root` flag ensures that root dependencies, including
+build tools in `devDependencies`, are installed. Hermeto retains the full
+lockfile, but only rewrites and downloads the selected dependency closure.
+Consequently, an unscoped `npm ci` can attempt to fetch excluded packages and
+fail offline. Without a workspace filter, an unscoped install remains supported.
 
 ## Project files
 

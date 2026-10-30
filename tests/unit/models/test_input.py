@@ -331,6 +331,36 @@ class TestPackageInput:
             adapter.validate_python(input_data)
 
 
+class TestNpmPackageInput:
+    @pytest.mark.parametrize(
+        "input_data, expected_workspaces",
+        [
+            pytest.param({"type": "npm"}, None, id="omitted"),
+            pytest.param({"type": "npm", "workspaces": None}, None, id="null"),
+            pytest.param(
+                {"type": "npm", "workspaces": ["packages/client"]},
+                ["packages/client"],
+                id="workspace_path",
+            ),
+            pytest.param(
+                {"type": "npm", "workspaces": ["client", "common"]},
+                ["client", "common"],
+                id="multiple_workspaces",
+            ),
+        ],
+    )
+    def test_workspaces(
+        self, input_data: dict[str, Any], expected_workspaces: list[str] | None
+    ) -> None:
+        package = NpmPackageInput.model_validate(input_data)
+
+        assert package.workspaces == expected_workspaces
+
+    def test_empty_workspaces_rejected(self) -> None:
+        with pytest.raises(pydantic.ValidationError):
+            NpmPackageInput(type="npm", workspaces=[])
+
+
 class TestSSLOptions:
     @staticmethod
     def patched_isfile(path: Path) -> bool:
@@ -405,8 +435,8 @@ class TestRequest:
             "packages": [
                 {"type": "gomod", "path": Path(".")},
                 {"type": "gomod", "path": Path("subpath")},
-                {"type": "npm", "path": Path(".")},
-                {"type": "npm", "path": Path("subpath")},
+                {"type": "npm", "path": Path("."), "workspaces": None},
+                {"type": "npm", "path": Path("subpath"), "workspaces": None},
                 {
                     "type": "pip",
                     "path": Path("."),

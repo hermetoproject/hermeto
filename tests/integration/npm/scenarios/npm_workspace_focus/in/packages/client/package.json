@@ -1,0 +1,16 @@
+{
+  "name": "@workspace/client",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "node build.cjs"
+  },
+  "dependencies": {
+    "@workspace/common": "1.0.0",
+    "is-odd": "3.0.1"
+  },
+  "devDependencies": {
+    "is-number": "7.0.0"
+  }
+}
