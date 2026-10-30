@@ -6,6 +6,7 @@ from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound, Package
 from hermeto.core.package_managers.javascript.package_json import PackageJson
 from hermeto.core.package_managers.javascript.yarn_classic.main import _verify_repository
 from hermeto.core.package_managers.javascript.yarn_classic.project import Project, YarnLock
+from hermeto.core.package_managers.javascript.yarn_toolchain import Yarn
 from hermeto.core.rooted_path import RootedPath
 
 VALID_PACKAGE_JSON_FILE = """
@@ -151,3 +152,16 @@ def test_pnp_installs_false(rooted_tmp_path: RootedPath) -> None:
     project = Project.from_source_dir(rooted_tmp_path)
 
     _verify_repository(project)
+
+
+def test_project_yarn_is_available_only_after_configuration(rooted_tmp_path: RootedPath) -> None:
+    _prepare_package_json_file(rooted_tmp_path, VALID_PACKAGE_JSON_FILE)
+    project = Project.from_source_dir(rooted_tmp_path)
+
+    with pytest.raises(RuntimeError):
+        _ = project.yarn
+
+    yarn = Yarn(rooted_tmp_path.path / "bin/yarn.js", install_dir=rooted_tmp_path.path)
+    project.yarn = yarn
+
+    assert project.yarn is yarn
