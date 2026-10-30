@@ -47,7 +47,9 @@ def _yarn_cache_dir() -> Path:
         cache_dir.mkdir(parents=True, exist_ok=True)
         # Directories also need search permission to access their contents.
         if not os.access(cache_dir, os.R_OK | os.W_OK | os.X_OK):
-            raise PermissionError(errno.EACCES, "Permission denied, need rwx access to ", str(cache_dir))
+            raise PermissionError(
+                errno.EACCES, "Permission denied, need rwx access to ", str(cache_dir)
+            )
     except OSError as e:
         raise PackageManagerError(
             f"Could not use Yarn cache directory {cache_dir}: {e}",
