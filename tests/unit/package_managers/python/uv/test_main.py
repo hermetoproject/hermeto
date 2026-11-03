@@ -74,6 +74,7 @@ def test_download_git_package(mock_clone: mock.Mock, rooted_tmp_path: RootedPath
         "https://github.com/org/repo",
         "0123abcd",
         to_path=rooted_tmp_path.join_within_root("example-gitcommit-0123abcd.tar.gz").path,
+        subpath=None,
     )
 
 
