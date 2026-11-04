@@ -209,6 +209,17 @@ class TestPackageSourceGit:
         )
         assert source.commit == "0123abcd"
 
+    def test_subdirectory_and_purl(self) -> None:
+        source = PackageSourceGit(
+            kind="git",
+            location=f"https://github.com/org/repo?subdirectory=libs%2Fexample&rev=main#{GIT_REF}",
+        )
+        assert source.subdirectory == "libs/example"
+        assert source.purl("example", "1.0.0") == (
+            f"pkg:pypi/example@1.0.0?vcs_url=git%2Bhttps://github.com/org/repo%40{GIT_REF}"
+            "#libs/example"
+        )
+
     def test_missing_commit(self) -> None:
         with pytest.raises(PackageRejected):
             PackageSourceGit(kind="git", location="https://github.com/org/repo?rev=main")

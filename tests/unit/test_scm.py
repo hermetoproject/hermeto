@@ -8,7 +8,8 @@ from urllib.parse import urlsplit
 import git
 import pytest
 
-from hermeto.core.errors import FetchError, NotAGitRepo, UnsupportedFeature
+from hermeto.core.errors import FetchError, NotAGitRepo, PackageRejected, UnsupportedFeature
+from hermeto.core.rooted_path import RootedPath
 from hermeto.core.scm import RepoID, clone_as_tarball, get_repo_for_path, get_repo_id
 
 INITIAL_COMMIT = "78510c591e2be635b010a52a7048b562bad855a3"
@@ -112,6 +113,38 @@ def test_clone_as_tarball(golang_repo_path: Path, tmp_path: Path) -> None:
     ]
     # go.mod is the only file that changed between the initial commit and the current one
     assert compare.diff_files == ["go.mod"]
+
+
+def test_clone_as_tarball_with_subpath(rooted_tmp_path_repo: RootedPath, tmp_path: Path) -> None:
+    repo_path = rooted_tmp_path_repo.path
+    package_file = repo_path / "packages" / "example" / "module.py"
+    package_file.parent.mkdir(parents=True)
+    package_file.write_text("VALUE = 'example'\n")
+
+    repo = git.Repo(repo_path)
+    repo.index.add([package_file.relative_to(repo_path)])
+    commit = repo.index.commit("Add nested package")
+    to_path = tmp_path / "nested-package.tar.gz"
+
+    clone_as_tarball(f"file://{repo_path}", commit.hexsha, to_path, subpath="packages/example")
+
+    with tarfile.open(to_path) as tar:
+        assert "app/module.py" in tar.getnames()
+
+
+@pytest.mark.parametrize("subpath", ["missing", ".."])
+def test_clone_as_tarball_rejects_invalid_subpath(
+    rooted_tmp_path_repo: RootedPath, tmp_path: Path, subpath: str
+) -> None:
+    repo = git.Repo(rooted_tmp_path_repo.path)
+
+    with pytest.raises(PackageRejected):
+        clone_as_tarball(
+            f"file://{rooted_tmp_path_repo.path}",
+            repo.head.commit.hexsha,
+            tmp_path / "invalid-subpath.tar.gz",
+            subpath=subpath,
+        )
 
 
 def test_clone_as_tarball_wrong_url(tmp_path: Path) -> None:
