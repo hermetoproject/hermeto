@@ -1,0 +1,56 @@
+{
+  "annotations": [
+    {
+      "annotator": {
+        "organization": {
+          "name": "red hat"
+        }
+      },
+      "subjects": [
+        "pkg:golang/git.example.invalid/hermeto-tests/scenario@v0.2.0?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%409cc8d74b9edba5a58d008ccc2ad99e9a366aa351",
+        "pkg:golang/git.example.invalid/hermeto-tests/scenario@v0.2.0?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%409cc8d74b9edba5a58d008ccc2ad99e9a366aa351"
+      ],
+      "text": "hermeto:backend:gomod",
+      "timestamp": "2025-01-01T00:00:00Z"
+    }
+  ],
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:golang/git.example.invalid/hermeto-tests/scenario@v0.2.0?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%409cc8d74b9edba5a58d008ccc2ad99e9a366aa351",
+      "name": "github.com/hermetoproject/integration-tests",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:golang/git.example.invalid/hermeto-tests/scenario@v0.2.0?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%409cc8d74b9edba5a58d008ccc2ad99e9a366aa351",
+      "type": "library",
+      "version": "v0.2.0"
+    },
+    {
+      "bom-ref": "pkg:golang/git.example.invalid/hermeto-tests/scenario@v0.2.0?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%409cc8d74b9edba5a58d008ccc2ad99e9a366aa351",
+      "name": "github.com/hermetoproject/integration-tests",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:golang/git.example.invalid/hermeto-tests/scenario@v0.2.0?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%409cc8d74b9edba5a58d008ccc2ad99e9a366aa351",
+      "type": "library",
+      "version": "v0.2.0"
+    }
+  ],
+  "metadata": {
+    "tools": [
+      {
+        "name": "hermeto",
+        "vendor": "red hat"
+      }
+    ]
+  },
+  "specVersion": "1.6",
+  "version": 1
+}

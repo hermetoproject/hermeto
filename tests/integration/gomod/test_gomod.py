@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from hermeto.core.errors import ExitError
+from hermeto.core.scm import GitRepo
 from tests.integration import utils
 
 SCENARIOS_DIR = Path(__file__).parent / "scenarios"
@@ -218,5 +219,72 @@ def test_e2e_gomod(
         test_params,
         check_cmd,
         expected_cmd_output,
+        hermeto_image,
+    )
+
+
+def _add_symlinked_submodule_history(tmp_path: Path, repo_dir: Path, scenario_dir: Path) -> None:
+    """Shape the synthetic repo so a fetched tag references a submodule under a symlink.
+
+    The checked-out tree keeps the submodule at shared/mongocli and turns a/sub into a symlink to
+    it (tag v0.2.0). A divergent tag v0.1.0 is pushed to the origin with the submodule at
+    a/sub/mongocli instead, pinned to a submodule commit the local clone lacks. Fetching the tags
+    therefore makes git recurse into a/sub/mongocli, which crosses the symlink and trips git's
+    CVE-2022-39253 guard unless recursion is disabled.
+    """
+    repo = GitRepo(repo_dir)
+    submodule = utils.SyntheticRepoConfig.from_scenario(scenario_dir).submodules[0]
+    submodule_origin = tmp_path / "origins" / "submodules" / submodule.path_in_parent
+
+    # current layout: a/sub is a symlink to the real submodule under shared/
+    (repo_dir / "a").mkdir()
+    (repo_dir / "a" / "sub").symlink_to("../shared")
+    utils._commit_synthetic_repo(repo, "Current layout")
+
+    # push the version tag to the origin only, so fetching it is what sets the module version
+    version_tag = repo.create_tag("v0.2.0")
+    repo.git.push("origin", "refs/tags/v0.2.0")
+    repo.delete_tag(version_tag)
+
+    # a newer submodule commit the local clone does not have, so recursion actually has to fetch
+    with (submodule_origin / "version.txt").open("a") as version_file:
+        version_file.write("v2\n")
+    utils._commit_synthetic_repo(GitRepo(submodule_origin), "New submodule commit")
+
+    # divergent tag with the submodule at the symlinked path, built off the origin and pushed back
+    historical_dir = tmp_path / "historical"
+    historical = GitRepo.clone_from(
+        tmp_path / "origins" / "parent",
+        historical_dir,
+        env=utils._SYNTHETIC_REPO_GIT_ENV,
+    )
+    historical.git.rm(submodule.path_in_parent)
+    utils._add_synthetic_submodule(
+        historical,
+        historical_dir,
+        submodule_origin,
+        submodule.model_copy(update={"path_in_parent": "a/sub/mongocli"}),
+    )
+    utils._commit_synthetic_repo(historical, "Historical layout")
+    historical.create_tag("v0.1.0")
+    historical.git.push("origin", "refs/tags/v0.1.0")
+
+
+def test_gomod_with_symlinked_submodule_path(
+    hermeto_image: utils.HermetoImage, tmp_path: Path
+) -> None:
+    # Regression test for a tag whose submodule path crosses a symlink: git's default fetch
+    # recursion aborts such a fetch (CVE-2022-39253), so hermeto disables it when fetching tags.
+    test_case = "gomod_symlinked_submodule"
+    scenario_dir = SCENARIOS_DIR / test_case
+    repo_dir = utils.create_synthetic_repo(tmp_path, scenario_dir)
+    _add_symlinked_submodule_history(tmp_path, repo_dir, scenario_dir)
+
+    utils.fetch_deps_and_check_output(
+        tmp_path,
+        test_case,
+        utils.TestParameters(packages=({"path": ".", "type": "gomod"},)),
+        repo_dir,
+        SCENARIOS_DIR,
         hermeto_image,
     )
