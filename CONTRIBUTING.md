@@ -122,12 +122,15 @@ venv/bin/pip install -e .
 This installs the Hermeto CLI in [editable mode](https://setuptools.pypa.io/en/latest/userguide/development_mode.html),
 which means changes to the source code will reflect in the behavior of the CLI without the need for reinstalling.
 
-You may need to install Python 3.11 in case you want to test your changes against Python 3.11 locally
-before submitting a pull request.
+The `python-3.11` Nox session tests the minimum supported Python
+version. It uses uv to download that interpreter if needed, without changing your
+system Python.
+Other Python sessions use **locally installed interpreters only**, i.e. missing
+interpreters are not downloaded for those.
 
-```shell
-dnf install python3.11
-```
+Running `nox` includes the minimum supported Python version session as well as
+the newer runtime sessions. You can select a particular python version session
+with `nox -s python-3.X`.
 
 The CLI also depends on the following non-Python dependencies:
 
