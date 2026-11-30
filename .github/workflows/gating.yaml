@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11.4", "3.12", "3.13", "3.14"]
 
     container:
       image: python:${{ matrix.python-version }}-slim
@@ -29,20 +29,26 @@ jobs:
           # We also need to install curl and gpg to download and verify the codecov token.
           apt-get update && apt-get install --no-install-recommends --no-install-suggests -y curl git gpg
 
-          pip install --upgrade pip nox
+          pip install --upgrade pip 'nox[uv]'
 
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Test with nox
+        shell: bash
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
         run: |
           # Disable Git's safe.directory mechanism as some unit tests do clone repositories
           git config --global --add safe.directory '*'
-          nox -s "python-${{ matrix.python-version }}"
+          # We need to parse out major.minor from the version string and discard the optional .micro
+          # TODO: Remove this with when we bump the minimum required Python version to 3.12
+          IFS=. read -r major minor _ <<< "$PYTHON_VERSION"
+          nox -s "python-$major.$minor"
 
       - name: Upload coverage reports to Codecov
-        if: matrix.python-version == '3.11'
+        if: matrix.python-version == '3.11.4'
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -62,7 +68,7 @@ jobs:
           # We need to install git inside the container otherwise the checkout action will use Git
           # REST API and the .git directory won't be present which fails due to setuptools-scm
           apt-get update && apt-get install --no-install-recommends --no-install-suggests -y git
-          pip install --upgrade pip nox
+          pip install --upgrade pip 'nox[uv]'
 
       - uses: actions/checkout@v7
         with:
@@ -127,7 +133,7 @@ jobs:
       - name: Install required packages
         run: |
           python3 -m venv /var/tmp/venv
-          /var/tmp/venv/bin/pip3 install --upgrade pip nox podman-compose requests typer tenacity
+          /var/tmp/venv/bin/pip3 install --upgrade pip 'nox[uv]' podman-compose requests typer tenacity
 
       - name: add checkout action...
         uses: actions/checkout@v7
