@@ -17,7 +17,7 @@ from packaging.utils import (
 from hermeto.core.binary_filters import BinaryPackageFilter
 from hermeto.core.config import get_config
 from hermeto.core.errors import FetchError
-from hermeto.core.models.input import PipBinaryFilters
+from hermeto.core.models.input import PythonBinaryFilters
 
 log = logging.getLogger(__name__)
 
@@ -89,7 +89,7 @@ def make_proxy_override(pm_name: str) -> ProxyOverride | None:
 
 
 class WheelsFilter(BinaryPackageFilter):
-    """Filter PyPI wheels based on filter constraints."""
+    """Filter Python wheels based on filter constraints."""
 
     class PackageFetchPolicy(Enum):
         """Distribution fetching policy for a registry dependency."""
@@ -98,7 +98,7 @@ class WheelsFilter(BinaryPackageFilter):
         ONLY_BINARY = auto()
         PREFER_BINARY = auto()
 
-    def __init__(self, filters: PipBinaryFilters) -> None:
+    def __init__(self, filters: PythonBinaryFilters) -> None:
         """Initialize the filter.
 
         - multiple values in a field are combined with OR logic
@@ -130,14 +130,18 @@ class WheelsFilter(BinaryPackageFilter):
         self, wheels: Iterable[pypi_simple.DistributionPackage]
     ) -> list[pypi_simple.DistributionPackage]:
         """Filter a list of wheels based on the filter constraints."""
-        return [wheel for wheel in wheels if wheel in self]
+        return [wheel for wheel in wheels if self.matches_filename(wheel.filename)]
 
-    def __contains__(self, item: pypi_simple.DistributionPackage) -> bool:
-        """Check if the wheel filename matches the filter constraints."""
+    def __contains__(self, wheel: pypi_simple.DistributionPackage) -> bool:
+        """Check whether a wheel object matches the filter constraints."""
+        return self.matches_filename(wheel.filename)
+
+    def matches_filename(self, filename: str) -> bool:
+        """Check whether a wheel filename matches the filter constraints."""
         try:
-            _, _, _, tags = parse_wheel_filename(item.filename)
+            _, _, _, tags = parse_wheel_filename(filename)
         except InvalidWheelFilename:
-            log.warning("Skipping invalid wheel filename: %s", item.filename)
+            log.warning("Skipping invalid wheel filename: %s", filename)
             return False
 
         # usually `tags` set contains only one tag
