@@ -20,18 +20,24 @@ from pathlib import Path
 
 import nox
 from nox.sessions import Session
+from nox.virtualenv import HAS_UV
 
-# default sessions to run (sorted alphabetically)
-nox.options.sessions = ["lint", "python"]
+# TODO: Remove this hacky check when we bump Python version to 3.12
+if not HAS_UV:
+    raise SystemExit(
+        "The Nox uv backend is required for Python 3.11.4 testing. "
+        "Refresh the environment where Nox is installed:\n"
+        "  python -m pip install -r requirements-extras.txt"
+    )
+
+# Run the minimum-version check before the optional newer-version checks.
+nox.options.sessions = ["lint", "python-3.11", "python"]
 
 # reuse virtual environment for all sessions
 nox.options.reuse_venv = "always"
 
 # use venv as the default virtual environment backend
 nox.options.default_venv_backend = "venv"
-
-# do not download missing Python interpreter
-nox.options.download_python = "never"
 
 
 def install_requirements(session: Session) -> None:
@@ -86,9 +92,19 @@ def ruff_fix(session: Session) -> None:
         raise exc
 
 
-@nox.session(name="python", python=parse_supported_python_versions())
 def unit_tests(session: Session) -> None:
     """Run unit tests and generate coverage report."""
+    if session.python == "cpython3.11.4":
+        version = session.run(
+            "python", "-c", "import platform; print(platform.python_version())", silent=True
+        )
+        # Nox reuses environments, which may predate the exact-version requirement.
+        if version is not None and version.strip() != "3.11.4":
+            session.error(
+                "This session requires exactly Python 3.11.4. "
+                "Recreate its environment with nox -s python-3.11 --reuse-venv=never."
+            )
+
     install_requirements(session)
     # install the application package
     session.install(".")
@@ -101,6 +117,25 @@ def unit_tests(session: Session) -> None:
         cmd += " --cov=hermeto --cov-config=pyproject.toml --cov-report=term --cov-report=html --cov-report=xml --no-cov-on-fail"
 
     session.run(*cmd.split(), *session.posargs, env=env)
+
+
+# Production(current) and newer Python version session configurations differ and it has to be
+# configured prior running a session, hence 2 separate invocations
+# TODO: drop the following hunks when we bump Python version to 3.12
+_session = nox.session(
+    name="python-3.11",
+    python="cpython3.11.4",
+    venv_backend="uv",
+    download_python="auto",
+)
+_session(unit_tests)
+
+_session = nox.session(
+    name="python",
+    python=[version for version in parse_supported_python_versions() if version != "3.11"],
+    download_python="never",
+)
+_session(unit_tests)
 
 
 def _run_integration_tests(session: Session, env: dict[str, str]) -> None:
