@@ -587,7 +587,7 @@ Hermeto's pip binary filter.
  
  ```json
 {
-  "type": "x-uv",
+  "type": "uv",
   "binary": {
     "packages": "numpy,scipy",
     "arch": "x86_64",
