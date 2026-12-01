@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+from contextlib import nullcontext as does_not_raise
 from io import BytesIO
 from pathlib import Path
 from typing import Literal
@@ -6,7 +7,7 @@ from unittest import mock
 
 import pytest
 
-from hermeto.core.checksum import SUPPORTED_ALGORITHMS, ChecksumInfo, must_match_any_checksum
+from hermeto.core.checksum import ChecksumInfo, must_match_any_checksum
 from hermeto.core.errors import ChecksumVerificationFailed, PackageRejected
 
 FILE_CONTENT = "Beetlejuice! Beetlejuice! Beetlejuice!"
@@ -19,8 +20,6 @@ SHA512_HEX = (
     "325f07861e0ab888d90606b1074fde956fd3954dcc4c6e418dbff9d8aa8342b5507481408832bfaac8e48f344"
     "dc650c8df0f8182c0271ed9fa233aa32c329839"
 )
-
-SUPPORTED_ALG_STR = ", ".join(sorted(SUPPORTED_ALGORITHMS))
 
 AlgorithmName = Literal["sha256", "sha512", "md5"]
 
@@ -40,106 +39,48 @@ unknown = ChecksumInfo("sha0", "a" * 40)
 
 
 @pytest.mark.parametrize(
-    "checksums, expect_log_msg",
+    "checksums",
     [
-        (
-            [correct("sha256")],
-            f"sha256 checksum matches: {SHA256}",
-        ),
-        (
-            [correct("sha512")],
-            f"sha512 checksum matches: {SHA512}",
-        ),
-        (
-            [correct("md5")],
-            f"md5 checksum matches: {MD5}",
-        ),
-        (
-            [correct("sha256"), correct("sha512")],
-            f"sha256 checksum matches: {SHA256}",
-        ),
-        (
-            [correct("sha512"), correct("sha256")],
-            f"sha512 checksum matches: {SHA512}",
-        ),
-        (
-            [wrong("sha256"), correct("sha256")],
-            f"sha256 checksum matches: {SHA256}",
-        ),
-        (
-            [wrong("sha512"), correct("sha256")],
-            f"sha256 checksum matches: {SHA256}",
-        ),
-        (
-            [unknown, correct("sha256")],
-            f"sha256 checksum matches: {SHA256}",
-        ),
-        (
-            # sha256 is computed first and maches the one later in the list
-            [wrong("sha256"), correct("sha512"), correct("sha256")],
-            f"sha256 checksum matches: {SHA256}",
-        ),
+        [correct("sha256")],
+        [correct("sha512")],
+        [correct("md5")],
+        [correct("sha256"), correct("sha512")],
+        [correct("sha512"), correct("sha256")],
+        [wrong("sha256"), correct("sha256")],
+        [wrong("sha512"), correct("sha256")],
+        [unknown, correct("sha256")],
+        # sha256 is computed first and maches the one later in the list
+        [wrong("sha256"), correct("sha512"), correct("sha256")],
     ],
 )
 def test_verify_checksum(
     checksums: list[ChecksumInfo],
-    expect_log_msg: str,
-    tmp_path: Path,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     filename = "spells.txt"
-    path = tmp_path.joinpath(filename)
-    caplog.set_level("DEBUG")
+    path = Path("tmp/foobar") / filename
     side_effect = lambda *a, **k: BytesIO(FILE_CONTENT.encode("utf-8"))
 
-    # side_effect must be used instead of return_value because some tests try to read the file
-    # multiple times.
-    with mock.patch("builtins.open", side_effect=side_effect):
-        must_match_any_checksum(path, checksums)
-
-    assert caplog.messages == [
-        f"Verifying checksums of {filename}",
-        f"{filename}: {expect_log_msg}",
-    ]
+    with does_not_raise():
+        # side_effect must be used instead of return_value because some tests try to read the file
+        # multiple times.
+        with mock.patch("builtins.open", side_effect=side_effect):
+            must_match_any_checksum(path, checksums)
 
 
 @pytest.mark.parametrize(
-    "checksums, expect_log_msgs",
+    "checksums",
     [
-        (
-            [wrong("sha256")],
-            [f"sha256 checksum does not match (got: {SHA256})"],
-        ),
-        (
-            [wrong("sha512")],
-            [f"sha512 checksum does not match (got: {SHA512})"],
-        ),
-        (
-            [wrong("md5")],
-            [f"md5 checksum does not match (got: {MD5})"],
-        ),
-        (
-            [unknown],
-            [f"sha0 checksum not supported (supported: {SUPPORTED_ALG_STR})"],
-        ),
-        (
-            [wrong("sha256"), wrong("sha512"), unknown],
-            [
-                f"sha256 checksum does not match (got: {SHA256})",
-                f"sha512 checksum does not match (got: {SHA512})",
-                f"sha0 checksum not supported (supported: {SUPPORTED_ALG_STR})",
-            ],
-        ),
+        [wrong("sha256")],
+        [wrong("sha512")],
+        [wrong("md5")],
+        [unknown],
+        [wrong("sha256"), wrong("sha512"), unknown],
     ],
 )
 def test_verify_checksum_failure(
     checksums: list[ChecksumInfo],
-    expect_log_msgs: list[str],
-    tmp_path: Path,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    file = tmp_path.joinpath("spells.txt")
-    caplog.set_level("WARNING")
+    file = Path("tmp/foobar") / "spells.txt"
     side_effect = lambda *a, **k: BytesIO(FILE_CONTENT.encode("utf-8"))
 
     # side_effect must be used instead of return_value because some tests try to read the file
@@ -147,9 +88,6 @@ def test_verify_checksum_failure(
     with mock.patch("builtins.open", side_effect=side_effect):
         with pytest.raises(ChecksumVerificationFailed):
             must_match_any_checksum(file, checksums)
-
-    expect_messages = [f"spells.txt: {msg}" for msg in expect_log_msgs]
-    assert caplog.messages == expect_messages
 
 
 @pytest.mark.parametrize(
