@@ -18,6 +18,7 @@ from hermeto.core.errors import (
     GitInvalidRevisionError,
     GitRemoteNotFoundError,
     NotAGitRepo,
+    PackageRejected,
     UnsupportedFeature,
 )
 from hermeto.core.type_aliases import StrPath
@@ -344,7 +345,7 @@ def clone_as_tarball(url: str, ref: str, to_path: Path, subpath: str | None = No
             repo_root = Path(repo.working_dir).resolve()
             archive_root = (repo_root / subpath).resolve() if subpath is not None else repo_root
             if not archive_root.is_relative_to(repo_root) or not archive_root.is_dir():
-                raise FetchError(
+                raise PackageRejected(
                     f"Git repository subdirectory {subpath!r} does not exist at revision {ref}"
                 )
 
