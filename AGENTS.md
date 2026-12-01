@@ -29,8 +29,7 @@ files or ask. Do not assume.
     experimental ones use `x-` prefix (`"type": "x-foo"`)
   - `models/` input/output and SBOM models
   - `errors.py` error classes for all backends
-- `hermeto/interface/cli.py` CLI entry points `hermeto` and
-  `cachi2` (legacy, same app, avoid `cachi2` in new code)
+- `hermeto/interface/cli.py` CLI entry point `hermeto`
 - `docs/` user-facing documentation
 - `docs/design/` design documents for each backend
 - `tests/unit/` unit tests
