@@ -162,6 +162,8 @@ standards:
 * [mypy](https://mypy.readthedocs.io/en/stable/) for type-checking.
   Please include type annotations for new code when necessary (e.g. to function
   signature when introducing a new function).
+  Please avoid annotations with primitive types whenever possible, introduce
+  appropriate aliases or subtypes instead.
 * [pytest](https://docs.pytest.org/en/7.1.x/) to run unit tests and report coverage stats. Please aim for (near) full
   coverage of new code.
 
