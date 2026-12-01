@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
+from unittest import mock
+
 import pytest
-from pyarn import lockfile  # type: ignore
 
 from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound, PackageRejected
 from hermeto.core.package_managers.javascript.package_json import PackageJson
@@ -81,33 +82,55 @@ def test_parse_missing_package_json(rooted_tmp_path: RootedPath) -> None:
 # --- YarnLock tests ---
 
 
-def _prepare_yarn_lock_file(rooted_tmp_path: RootedPath, content: str) -> YarnLock:
+# Parsing is delegated to a Node subprocess (see yarn_classic/lockfile.py), so
+# these tests mock the parser and exercise YarnLock's error handling. Real
+# parsing is covered by test_lockfile.py and the integration tests.
+_PARSER = "hermeto.core.package_managers.javascript.yarn_classic.lockfile.parse_lockfile"
+
+
+def _write_yarn_lock_file(rooted_tmp_path: RootedPath, content: str) -> RootedPath:
     path = rooted_tmp_path.join_within_root("yarn.lock")
 
     with open(path, "w") as f:
         f.write(content)
 
-    return YarnLock.from_file(path)
+    return path
 
 
-def test_yarn_lock_path(rooted_tmp_path: RootedPath) -> None:
-    yarn_lock = _prepare_yarn_lock_file(rooted_tmp_path, VALID_YARN_LOCK_FILE)
+@mock.patch(_PARSER)
+def test_yarn_lock_path(mock_parser: mock.Mock, rooted_tmp_path: RootedPath) -> None:
+    mock_parser.return_value = {"package-1@^1.0.0": {"version": "1.0.3"}}
+    path = _write_yarn_lock_file(rooted_tmp_path, VALID_YARN_LOCK_FILE)
+    yarn_lock = YarnLock.from_file(path)
     assert yarn_lock.path.root == rooted_tmp_path.root
 
 
-def test_parse_yarn_lock(rooted_tmp_path: RootedPath) -> None:
-    yarn_lock = _prepare_yarn_lock_file(rooted_tmp_path, VALID_YARN_LOCK_FILE)
-    assert yarn_lock.data == lockfile.Lockfile.from_str(VALID_YARN_LOCK_FILE).data
+@mock.patch(_PARSER)
+def test_parse_yarn_lock(mock_parser: mock.Mock, rooted_tmp_path: RootedPath) -> None:
+    data = {"package-1@^1.0.0": {"version": "1.0.3", "resolved": "https://example.com/p.tgz"}}
+    mock_parser.return_value = data
+    path = _write_yarn_lock_file(rooted_tmp_path, VALID_YARN_LOCK_FILE)
+    yarn_lock = YarnLock.from_file(path)
+    assert yarn_lock.data == data
 
 
-def test_parse_empty_yarn_lock(rooted_tmp_path: RootedPath) -> None:
+@mock.patch(_PARSER)
+def test_parse_empty_yarn_lock(mock_parser: mock.Mock, rooted_tmp_path: RootedPath) -> None:
+    # A lockfile for a project with no dependencies parses to an empty mapping;
+    # that is valid, not an error (a file without the v1 header is rejected
+    # earlier, by main._reject_if_wrong_lockfile_version).
+    mock_parser.return_value = {}
+    path = _write_yarn_lock_file(rooted_tmp_path, EMPTY_YARN_LOCK_FILE)
+    yarn_lock = YarnLock.from_file(path)
+    assert yarn_lock.data == {}
+
+
+@mock.patch(_PARSER)
+def test_parse_invalid_yarn_lock(mock_parser: mock.Mock, rooted_tmp_path: RootedPath) -> None:
+    mock_parser.side_effect = ValueError("could not be parsed")
+    path = _write_yarn_lock_file(rooted_tmp_path, INVALID_YARN_LOCK_FILE)
     with pytest.raises(InvalidLockfileFormat):
-        _prepare_yarn_lock_file(rooted_tmp_path, EMPTY_YARN_LOCK_FILE)
-
-
-def test_parse_invalid_yarn_lock(rooted_tmp_path: RootedPath) -> None:
-    with pytest.raises(InvalidLockfileFormat):
-        _prepare_yarn_lock_file(rooted_tmp_path, INVALID_YARN_LOCK_FILE)
+        YarnLock.from_file(path)
 
 
 def test_parse_missing_yarn_lock(rooted_tmp_path: RootedPath) -> None:
@@ -140,7 +163,7 @@ def test_pnp_installs_true(
     pnp_kind: str,
 ) -> None:
     _prepare_package_json_file(rooted_tmp_path, package_json_content)
-    _prepare_yarn_lock_file(rooted_tmp_path, VALID_YARN_LOCK_FILE)
+    _write_yarn_lock_file(rooted_tmp_path, VALID_YARN_LOCK_FILE)
 
     project = Project.from_source_dir(rooted_tmp_path)
 
@@ -151,7 +174,7 @@ def test_pnp_installs_true(
 
 def test_pnp_installs_false(rooted_tmp_path: RootedPath) -> None:
     _prepare_package_json_file(rooted_tmp_path, VALID_PACKAGE_JSON_FILE)
-    _prepare_yarn_lock_file(rooted_tmp_path, VALID_YARN_LOCK_FILE)
+    _write_yarn_lock_file(rooted_tmp_path, VALID_YARN_LOCK_FILE)
 
     project = Project.from_source_dir(rooted_tmp_path)
 

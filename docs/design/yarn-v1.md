@@ -77,7 +77,7 @@ The Yarn 1.x CLI doesn't provide enough information to generate an SBOM, so the 
 be parsed in order to gather the necessary data. The code used to process these files will need to be refactored/improved.
 
 #### Key Points
- - The yarn.lock file can be parsed with [pyarn](https://github.com/containerbuildsystem/pyarn)
+ - The yarn.lock file is parsed by Yarn's own [@yarnpkg/lockfile](https://github.com/yarnpkg/yarn/tree/master/packages/lockfile) parser, located under `yarn_classic/scripts/yarnpkg-lockfile` and run through a small Node wrapper (`scripts/lockfile_parser.js`) that emits JSON, the same way the bundler backend parses Gemfile.lock. Only its `parse()` is reachable, so it cannot run code or reach the filesystem or network.
  - Workspaces will need to be processed separately from package.json since they do not appear in the yarn.lock file
  - Dev dependencies can be determined by checking if a dependency is listed in the `devDependencies` of any `package.json` file, or if it is a transitive dependency of a dev dependency
  - We will need to ensure that there are no collisions in the names of the archive files being added to the offline mirror
@@ -153,7 +153,7 @@ The user build can be configured to use the offline mirror by configuring the fo
  - Gather the SBOM Components
    - Get the main package component data from package.json
    - Get the workspaces from package.json and add a component for each workspace according to the workspace package.json data
-   - Parse yarn.lock with pyarn and add components for each
+   - Parse yarn.lock with the vendored @yarnpkg/lockfile parser and add components for each
      - Report missing integrity keys from yarn.lock as missing hashes
      - Ensure that there are no collisions between expected archive names in the offline mirror
    - Ensure devDependencies are reported with the `cdx:npm:package:development` property

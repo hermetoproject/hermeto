@@ -7,12 +7,10 @@ the dependencies should be implemented in other modules.
 """
 
 from dataclasses import dataclass
-from typing import Any
 
-from pyarn import lockfile  # type: ignore
-
-from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound, PackageRejected
+from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound
 from hermeto.core.package_managers.javascript.package_json import PackageJson
+from hermeto.core.package_managers.javascript.yarn_classic import lockfile
 from hermeto.core.rooted_path import RootedPath
 
 
@@ -21,14 +19,13 @@ class YarnLock:
     """A yarn.lock file."""
 
     path: RootedPath
-    data: dict[str, Any]
-    yarn_lockfile: lockfile.Lockfile
+    data: lockfile.LockfileData
 
     @classmethod
     def from_file(cls, path: RootedPath) -> "YarnLock":
         """Parse the content of a yarn.lock file."""
         try:
-            yarn_lockfile = lockfile.Lockfile.from_file(path)
+            data = lockfile.parse_lockfile(path)
         except FileNotFoundError:
             raise LockfileNotFound(
                 files=path.path,
@@ -44,13 +41,7 @@ class YarnLock:
                 solution="The yarn.lock file must be valid.",
             )
 
-        if not yarn_lockfile:
-            raise PackageRejected(
-                reason="The yarn.lock file must not be empty",
-                solution="Please verify the content of the file.",
-            )
-
-        return cls(path, yarn_lockfile.data, yarn_lockfile)
+        return cls(path, data)
 
 
 @dataclass(frozen=True)

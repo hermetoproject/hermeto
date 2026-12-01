@@ -2,11 +2,9 @@
 import re
 from collections import deque
 from pathlib import Path
-from typing import Any
 from urllib.parse import urlparse
 
-from pyarn.lockfile import Package as PYarnPackage
-
+from hermeto.core.package_managers.javascript.yarn_classic.lockfile import LockfileEntry, Package
 from hermeto.core.package_managers.javascript.yarn_classic.project import PackageJson, YarnLock
 from hermeto.core.package_managers.javascript.yarn_classic.workspaces import Workspace
 
@@ -34,7 +32,7 @@ def find_runtime_deps(
     all_package_jsons = [main_package_json] + [ws.package_json for ws in workspaces]
     expanded_yarn_lock = _expand_yarn_lock_keys(yarn_lock)
 
-    root_deps: list[PYarnPackage] = []
+    root_deps: list[Package] = []
     for package_json in all_package_jsons:
         for dep_type in ["dependencies", "peerDependencies", "optionalDependencies"]:
             for name, version_specifier in package_json.data.get(dep_type, {}).items():
@@ -45,7 +43,7 @@ def find_runtime_deps(
                     # peerDependencies are not always present in the yarn.lock
                     continue
 
-                root_dep = PYarnPackage.from_dict(key, data)
+                root_dep = Package.from_dict(key, data)
                 root_deps.append(root_dep)
 
     all_dep_ids: set[str] = set()
@@ -56,7 +54,7 @@ def find_runtime_deps(
     return all_dep_ids
 
 
-def _expand_yarn_lock_keys(yarn_lock: YarnLock) -> dict[str, dict[str, Any]]:
+def _expand_yarn_lock_keys(yarn_lock: YarnLock) -> dict[str, LockfileEntry]:
     """
     Expand compound keys in the yarn.lock dictionary into individual keys.
 
@@ -84,8 +82,8 @@ def _expand_yarn_lock_keys(yarn_lock: YarnLock) -> dict[str, dict[str, Any]]:
 
 
 def _find_transitive_deps(
-    root_dep: PYarnPackage,
-    expanded_yarn_lock: dict[str, dict[str, Any]],
+    root_dep: Package,
+    expanded_yarn_lock: dict[str, LockfileEntry],
 ) -> set[str]:
     """Perform a breadth-first search (BFS) algorithm to find all transitive dependencies of a given root dependency.
 
@@ -95,7 +93,7 @@ def _find_transitive_deps(
     If expanded_yarn_lock contains a key "foo@^1.0.0", the actual resolved version of "foo" may be for example "1.1.0".
     The result of this function is a set of strings in the format "package-name@-resolved-version" of all transitive dependencies.
     """
-    bfs_queue: deque[PYarnPackage] = deque([root_dep])
+    bfs_queue: deque[Package] = deque([root_dep])
     visited: set[str] = set()
 
     while bfs_queue:
@@ -107,7 +105,12 @@ def _find_transitive_deps(
             key = f"{name}@{version_specifier}"
             data = expanded_yarn_lock.get(key)
 
-            new_dep = PYarnPackage.from_dict(key, data)
+            if data is None:
+                # A resolved dependency should always have a matching yarn.lock
+                # entry; skip defensively if it does not.
+                continue
+
+            new_dep = Package.from_dict(key, data)
             new_dep_id = f"{new_dep.name}@{new_dep.version}"
 
             if new_dep_id not in visited:

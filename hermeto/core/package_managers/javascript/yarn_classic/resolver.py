@@ -10,7 +10,6 @@ from typing import Any
 from urllib.parse import urlparse
 
 from packageurl import PackageURL
-from pyarn.lockfile import Package as PYarnPackage
 
 from hermeto import APP_NAME
 from hermeto.core.checksum import ChecksumInfo
@@ -19,6 +18,7 @@ from hermeto.core.constants import Mode
 from hermeto.core.errors import NotAGitRepo, PackageRejected, UnexpectedFormat
 from hermeto.core.package_managers.general import get_vcs_qualifiers
 from hermeto.core.package_managers.javascript.npm import YARN_REGISTRY_URL, is_from_npm_registry
+from hermeto.core.package_managers.javascript.yarn_classic.lockfile import Package
 from hermeto.core.package_managers.javascript.yarn_classic.project import (
     PackageJson,
     Project,
@@ -181,8 +181,8 @@ class _YarnClassicPackageFactory:
         self._mirror_dir = mirror_dir
         self._runtime_deps = runtime_deps
 
-    def create_package_from_pyarn_package(self, package: PYarnPackage) -> YarnClassicPackage:
-        def assert_package_has_relative_path(package: PYarnPackage) -> None:
+    def create_package(self, package: Package) -> YarnClassicPackage:
+        def assert_package_has_relative_path(package: Package) -> None:
             if package.path and Path(package.path).is_absolute():
                 raise PackageRejected(
                     (
@@ -195,13 +195,16 @@ class _YarnClassicPackageFactory:
         package_id = f"{package.name}@{package.version}"
         dev = package_id not in self._runtime_deps
 
-        if is_from_npm_registry(package.url):
+        # Link packages have no url; "" matches none of the url classifiers below.
+        url = package.url or ""
+
+        if is_from_npm_registry(url):
             # registry packages should already have the correct name
             return RegistryPackage(
                 name=package.name,
                 version=package.version,
                 integrity=package.checksum,
-                url=package.url,
+                url=url,
                 dev=dev,
             )
         elif package.path is not None:
@@ -210,7 +213,7 @@ class _YarnClassicPackageFactory:
             # Ensure path is within the repository root
             path = self._source_dir.join_within_root(package.path)
             # File packages have a url, whereas link packages do not
-            if package.url:
+            if url:
                 real_name = _read_name_from_tarball(path)
 
                 return FilePackage(
@@ -234,26 +237,26 @@ class _YarnClassicPackageFactory:
                 path=path,
                 dev=dev,
             )
-        elif _is_git_url(package.url):
-            tarball_name = get_git_tarball_mirror_name(package.url)
+        elif _is_git_url(url):
+            tarball_name = get_git_tarball_mirror_name(url)
             tarball_path = self._mirror_dir.join_within_root(tarball_name)
             real_name = _read_name_from_tarball(tarball_path)
 
             return GitPackage(
                 name=real_name,
                 version=package.version,
-                url=package.url,
+                url=url,
                 dev=dev,
             )
-        elif _is_tarball_url(package.url):
-            tarball_name = get_tarball_mirror_name(package.url)
+        elif _is_tarball_url(url):
+            tarball_name = get_tarball_mirror_name(url)
             tarball_path = self._mirror_dir.join_within_root(tarball_name)
             real_name = _read_name_from_tarball(tarball_path)
 
             return UrlPackage(
                 name=real_name,
                 version=package.version,
-                url=package.url,
+                url=url,
                 integrity=package.checksum,
                 dev=dev,
             )
@@ -311,11 +314,10 @@ def _get_packages_from_lockfile(
     source_dir: RootedPath, mirror_dir: RootedPath, yarn_lock: YarnLock, runtime_deps: set[str]
 ) -> list[YarnClassicPackage]:
     """Return a list of Packages for all dependencies in yarn.lock."""
-    pyarn_packages: list[PYarnPackage] = yarn_lock.yarn_lockfile.packages()
     package_factory = _YarnClassicPackageFactory(source_dir, mirror_dir, runtime_deps)
-
     return [
-        package_factory.create_package_from_pyarn_package(package) for package in pyarn_packages
+        package_factory.create_package(Package.from_dict(key, block))
+        for key, block in yarn_lock.data.items()
     ]
 
 

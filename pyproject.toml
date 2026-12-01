@@ -25,7 +25,6 @@ dependencies = [
   "more-itertools",
   "packageurl-python",
   "packaging",
-  "pyarn",
   "pydantic",
   "pydantic-settings",
   "pypi-simple",
@@ -118,11 +117,6 @@ disallow_untyped_defs = true
 disallow_incomplete_defs = true
 disallow_untyped_decorators = true
 exclude = ["tests/integration/.*/scenarios/.*/in/", "tests/integration/.*/scenarios/.*/out/"]
-
-# TODO: pyarn does not currently have type annotations
-[[tool.mypy.overrides]]
-module = "pyarn.*"
-ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "nox.*"

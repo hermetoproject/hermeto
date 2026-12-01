@@ -7,12 +7,12 @@ from urllib.parse import quote
 
 import git
 import pytest
-from pyarn.lockfile import Package as PYarnPackage
 
 from hermeto.core.checksum import ChecksumInfo
 from hermeto.core.constants import Mode
 from hermeto.core.errors import NotAGitRepo, PackageRejected, UnexpectedFormat
 from hermeto.core.package_managers.javascript.package_json import PackageJson
+from hermeto.core.package_managers.javascript.yarn_classic.lockfile import Package
 from hermeto.core.package_managers.javascript.yarn_classic.resolver import (
     FilePackage,
     GitPackage,
@@ -96,13 +96,13 @@ def test_is_git_url_rejects_incorrect_git_urls(url: str) -> None:
 @mock.patch(
     "hermeto.core.package_managers.javascript.yarn_classic.resolver._read_name_from_tarball"
 )
-def test_create_package_from_pyarn_package(
+def test_create_package(
     mock_read_name_from_tarball: mock.Mock,
     rooted_tmp_path: RootedPath,
 ) -> None:
-    test_cases: list[tuple[PYarnPackage, YarnClassicPackage]] = [
+    test_cases: list[tuple[Package, YarnClassicPackage]] = [
         (
-            PYarnPackage(
+            Package(
                 name="foo",
                 version="1.0.0",
                 url="https://registry.yarnpkg.com/foo/-/foo-1.0.0.tgz#fffffff",
@@ -117,7 +117,7 @@ def test_create_package_from_pyarn_package(
             ),
         ),
         (
-            PYarnPackage(
+            Package(
                 name="foo",
                 version="1.0.0",
                 url="./path/foo-1.0.0.tgz#fffffff",
@@ -131,7 +131,7 @@ def test_create_package_from_pyarn_package(
             ),
         ),
         (
-            PYarnPackage(
+            Package(
                 name="foo",
                 version="0.0.0",
                 path="link",
@@ -144,7 +144,7 @@ def test_create_package_from_pyarn_package(
             ),
         ),
         (
-            PYarnPackage(
+            Package(
                 name="foo",
                 version="1.0.0",
                 url="https://github.com/org/foo.git#fffffff",
@@ -157,7 +157,7 @@ def test_create_package_from_pyarn_package(
             ),
         ),
         (
-            PYarnPackage(
+            Package(
                 name="foo",
                 version="1.0.0",
                 url="https://example.com/foo-1.0.0.tgz",
@@ -171,16 +171,12 @@ def test_create_package_from_pyarn_package(
         ),
     ]
 
-    for pyarn_package, expected_package in test_cases:
+    for package, expected_package in test_cases:
         mock_read_name_from_tarball.return_value = expected_package.name
-        runtime_deps = (
-            set()
-            if expected_package.dev
-            else set({f"{pyarn_package.name}@{pyarn_package.version}"})
-        )
+        runtime_deps = set() if expected_package.dev else set({f"{package.name}@{package.version}"})
 
         package_factory = _YarnClassicPackageFactory(rooted_tmp_path, rooted_tmp_path, runtime_deps)
-        assert package_factory.create_package_from_pyarn_package(pyarn_package) == expected_package
+        assert package_factory.create_package(package) == expected_package
 
 
 @pytest.mark.parametrize(
@@ -206,16 +202,16 @@ def test_create_package_from_pyarn_package(
         ),
     ],
 )
-def test_create_package_from_pyarn_package_fail_validation(
+def test_create_package_fail_validation(
     rooted_tmp_path: RootedPath,
     pkg_kwargs: dict,
     expected_exc: type,
     match_msg: str | None,
 ) -> None:
-    pyarn_package = PYarnPackage(**pkg_kwargs)
+    package = Package(**pkg_kwargs)
     package_factory = _YarnClassicPackageFactory(rooted_tmp_path, rooted_tmp_path, set())
     with pytest.raises(expected_exc, match=match_msg):
-        package_factory.create_package_from_pyarn_package(pyarn_package)
+        package_factory.create_package(package)
 
 
 def test_get_main_package(rooted_tmp_path: RootedPath) -> None:
