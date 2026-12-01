@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
+from io import BytesIO
 from pathlib import Path
 from typing import Literal
+from unittest import mock
 
 import pytest
 
@@ -87,10 +89,13 @@ def test_verify_checksum(
 ) -> None:
     filename = "spells.txt"
     path = tmp_path.joinpath(filename)
-    path.write_text(FILE_CONTENT)
     caplog.set_level("DEBUG")
+    side_effect = lambda *a, **k: BytesIO(FILE_CONTENT.encode("utf-8"))
 
-    must_match_any_checksum(path, checksums)
+    # side_effect must be used instead of return_value because some tests try to read the file
+    # multiple times.
+    with mock.patch("builtins.open", side_effect=side_effect):
+        must_match_any_checksum(path, checksums)
 
     assert caplog.messages == [
         f"Verifying checksums of {filename}",
@@ -147,11 +152,14 @@ def test_verify_checksum_failure(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     file = tmp_path.joinpath("spells.txt")
-    file.write_text(FILE_CONTENT)
     caplog.set_level("WARNING")
+    side_effect = lambda *a, **k: BytesIO(FILE_CONTENT.encode("utf-8"))
 
-    with pytest.raises(ChecksumVerificationFailed):
-        must_match_any_checksum(file, checksums)
+    # side_effect must be used instead of return_value because some tests try to read the file
+    # multiple times.
+    with mock.patch("builtins.open", side_effect=side_effect):
+        with pytest.raises(ChecksumVerificationFailed):
+            must_match_any_checksum(file, checksums)
 
     expect_messages = [f"spells.txt: {msg}" for msg in expect_log_msgs]
     assert caplog.messages == expect_messages
