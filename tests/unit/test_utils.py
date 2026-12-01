@@ -163,6 +163,15 @@ def test_fast_copy_fail_no_data_copied(
         _fast_copy(tmp_path / "src/foo", tmp_path / "dest/foo")
 
 
+def test_fast_copy_missing_syscall(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delattr(os, "copy_file_range", raising=False)
+    src = tmp_path / "src"
+    src.write_text("data")
+
+    with pytest.raises(_FastCopyFailedFallback):
+        _fast_copy(src, tmp_path / "dest")
+
+
 @mock.patch("shutil.copy2")
 @mock.patch("os.copy_file_range", create=True)
 def test_copy_directory(
