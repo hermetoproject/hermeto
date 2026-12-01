@@ -91,6 +91,16 @@ files or ask. Do not assume.
 - Add type annotations to new code when necessary: for arguments and
   return values of new functions or methods always, for internal variables
   never.
+- Avoid annotating with primitive types unless absolutely necessary, introduce
+  type aliases, new types and subclasses of existing types instead to indicate
+  the intended use of these types.
+- When introducing an alias add a short comment explaining how it differs from
+  the aliased type, i.e. which constraints should be applied to the aliased
+  type object to obtain an alias object.
+- Never annotate any variable with an unnamed compound type built directly out
+  of primitive types, always introduce an alias with a descriptive name.
+  Do: `ConfigDiff = dict[FieldName, "FieldDiff | ConfigDiff"]`
+  Don't do: `dict[str, dict[str, tuple[Any, Any] | tuple[Any, Any]]`
 
 ## Testing
 
