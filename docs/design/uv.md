@@ -106,9 +106,15 @@ flask = { git = "git+https://github.com/pallets/flask", rev = "954f5684e4841aad8
   # subdirectory (if package isn't in repo root)
   flask = { git = "https://github.com/pallets/flask", subdirectory = "libs/flask" }
   ```
+
   >uv treats any git-clonable URL the same way regardless of forge - GitHub, GitLab, Bitbucket etc. 
 
   >The git+ scheme prefix from `pyproject.toml` is stripped during resolution; uv.lock stores a plain URL with the ref type as a query parameter and the resolved commit in the fragment (source = { git = "https://.../?<tag|branch|rev>=<value>#<sha>" }).
+
+  > [!NOTE]
+  > When a Git dependency specifies `subdirectory`, every symlink in the selected
+  > package must resolve within that directory. Hermeto archives only the selected
+  > directory, so symlinks that point outside are not included.
 </details>
 
 <details>
@@ -958,7 +964,7 @@ All components use the `pypi` purl type. Build-time dependencies use the same pu
 |------------------|----------|----------------|-----------------|------------|
 | `registry` (PyPI) | yes | none | always | yes |
 | `registry` (other index) | yes | `repository_url=<index>` | always | yes |
-| `git` | yes | `vcs_url=git+<url>@<commit>` | always | yes (cloned) |
+| `git` | yes | `vcs_url=git+<url>@<commit>` + `subpath` (when specified) | always | yes (cloned) |
 | `url` | yes | `download_url=<url>` + `checksum=<hash>` | always | yes |
 | `path` (local wheel/sdist file) | yes | `vcs_url` + `subpath` | always | no (in tree) |
 | `directory` | yes | `vcs_url` + `subpath` | only if static | no (in tree) |
@@ -973,7 +979,7 @@ All components use the `pypi` purl type. Build-time dependencies use the same pu
 |------------------|--------------|
 | `registry` (PyPI) | `pkg:pypi/anyio@4.13.0` |
 | `registry` (other index) | `pkg:pypi/anyio@4.13.0?repository_url=https://example.com/simple` |
-| `git` | `pkg:pypi/flask@3.2.0.dev0?vcs_url=git%2Bhttps://github.com/pallets/flask%40954f5684e4841aad84a8eec7ace7b81a0d3f6831` |
+| `git` | `pkg:pypi/flask@3.2.0.dev0?vcs_url=git%2Bhttps://github.com/pallets/flask%40954f5684e4841aad84a8eec7ace7b81a0d3f6831#libs/flask` |
 | `url` | `pkg:pypi/httpx@0.28.1?checksum=sha256:...&download_url=https://files.pythonhosted.org/.../httpx-0.28.1.tar.gz` |
 | `path` (local wheel/sdist) | `pkg:pypi/example-package@1.0.0?vcs_url=git%2Bhttps://github.com/acme/monorepo%40a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0#dist/example_package-1.0.0-py3-none-any.whl` |
 | `directory` | `pkg:pypi/vendored-lib@1.0.0?vcs_url=git%2Bhttps://github.com/acme/monorepo%40a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0#libs/vendored-lib` |
