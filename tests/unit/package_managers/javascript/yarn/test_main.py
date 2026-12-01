@@ -590,13 +590,13 @@ MIXED_LOCKFILE = {
         "version": "4.17.21",
         "resolution": "lodash@npm:4.17.21",
     },
-    "c2-wo-deps@https://bitbucket.org/cachi-testing/cachi2-without-deps.git#commit=9e164b97": {
+    "bitbucket-without-deps@https://bitbucket.org/org/repo.git#commit=9e164b97": {
         "version": "1.0.0",
-        "resolution": "c2-wo-deps@https://bitbucket.org/cachi-testing/cachi2-without-deps.git#commit=9e164b97",
+        "resolution": "bitbucket-without-deps@https://bitbucket.org/org/repo.git#commit=9e164b97",
     },
-    "ccto-wo-deps@git@github.com:cachito-testing/cachito-npm-without-deps.git#commit=2f0ce1d7": {
+    "github-without-deps@git@github.com:org/repo.git#commit=2f0ce1d7": {
         "version": "1.0.0",
-        "resolution": "ccto-wo-deps@git@github.com:cachito-testing/cachito-npm-without-deps.git#commit=2f0ce1d7",
+        "resolution": "github-without-deps@git@github.com:org/repo.git#commit=2f0ce1d7",
     },
     "@databricks/json-bigint@https://github.com/databricks/json-bigint.git#commit=a1defaf9": {
         "version": "0.2.3",
@@ -615,16 +615,12 @@ class TestParseLockfileGitDeps:
         by_name = {d.name: d for d in result}
 
         # HTTPS git dep
-        assert by_name["c2-wo-deps"].clone_url == (
-            "https://bitbucket.org/cachi-testing/cachi2-without-deps.git"
-        )
-        assert by_name["c2-wo-deps"].ref == "9e164b97"
+        assert by_name["bitbucket-without-deps"].clone_url == ("https://bitbucket.org/org/repo.git")
+        assert by_name["bitbucket-without-deps"].ref == "9e164b97"
 
         # SSH (SCP-style) git dep
-        assert by_name["ccto-wo-deps"].clone_url == (
-            "git@github.com:cachito-testing/cachito-npm-without-deps.git"
-        )
-        assert by_name["ccto-wo-deps"].ref == "2f0ce1d7"
+        assert by_name["github-without-deps"].clone_url == ("git@github.com:org/repo.git")
+        assert by_name["github-without-deps"].ref == "2f0ce1d7"
 
         # Scoped git dep
         assert by_name["@databricks/json-bigint"].clone_url == (
