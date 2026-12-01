@@ -88,6 +88,9 @@ files or ask. Do not assume.
 - Comments explain WHY, never repeat HOW the code works
 - If code was inspired by third-party sources, link them
 - Always preserve trailing newlines at end of files
+- Add type annotations to new code when necessary: for arguments and
+  return values of new functions or methods always, for internal variables
+  never.
 
 ## Testing
 
