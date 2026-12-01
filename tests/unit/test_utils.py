@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import errno
 import io
+import os
 import subprocess
-import sys
 from pathlib import Path
 from unittest import mock
 
@@ -92,7 +92,10 @@ def test_run_cmd_executable_not_found(
         run_cmd(["foo"], params={})
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="os.copy_file_range is only available on Linux")
+@pytest.mark.skipif(
+    not hasattr(os, "copy_file_range"),
+    reason="This Python build does not provide os.copy_file_range",
+)
 @mock.patch("hermeto.core.utils._get_blocksize")
 def test_fast_copy(mock_blocksize: mock.Mock, tmp_path: Path) -> None:
     mock_blocksize.return_value = 4
@@ -109,7 +112,6 @@ def test_fast_copy(mock_blocksize: mock.Mock, tmp_path: Path) -> None:
     assert nbytes == len(test_str)
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="os.copy_file_range is only available on Linux")
 @pytest.mark.parametrize(
     "errno_, expected_exc",
     [
@@ -118,7 +120,7 @@ def test_fast_copy(mock_blocksize: mock.Mock, tmp_path: Path) -> None:
         pytest.param(errno.EAGAIN, OSError, id="unexpected_errno"),
     ],
 )
-@mock.patch("os.copy_file_range")
+@mock.patch("os.copy_file_range", create=True)
 def test_fast_copy_fail_errno(
     mock_copy_range: mock.Mock, tmp_path: Path, errno_: int, expected_exc: type[Exception]
 ) -> None:
@@ -134,7 +136,6 @@ def test_fast_copy_fail_errno(
         _fast_copy(src, dest)
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="os.copy_file_range is only available on Linux")
 @mock.patch("hermeto.core.utils.open")
 def test_fast_copy_fail_io_fileno(mock_open: mock.MagicMock, tmp_path: Path) -> None:
     """Test that we correctly signal a fallback to regular copy with a irregular files."""
@@ -147,8 +148,7 @@ def test_fast_copy_fail_io_fileno(mock_open: mock.MagicMock, tmp_path: Path) -> 
         _fast_copy(tmp_path / "src/foo", tmp_path / "dest/foo")
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="os.copy_file_range is only available on Linux")
-@mock.patch("os.copy_file_range")
+@mock.patch("os.copy_file_range", create=True)
 @mock.patch("hermeto.core.utils.open")
 def test_fast_copy_fail_no_data_copied(
     mock_open: mock.MagicMock, mock_copy_range: mock.Mock, tmp_path: Path
@@ -163,9 +163,8 @@ def test_fast_copy_fail_no_data_copied(
         _fast_copy(tmp_path / "src/foo", tmp_path / "dest/foo")
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="os.copy_file_range is only available on Linux")
 @mock.patch("shutil.copy2")
-@mock.patch("os.copy_file_range")
+@mock.patch("os.copy_file_range", create=True)
 def test_copy_directory(
     mock_copy_range: mock.Mock,
     mock_shutil_copy2: mock.Mock,
