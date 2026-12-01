@@ -159,7 +159,9 @@ Hermeto's codebase relies on Ruff & other code quality tools to conform to commo
 standards:
 
 * [Ruff](https://docs.astral.sh/ruff/rules/) for formatting, import sorting, and linting
-* [mypy](https://mypy.readthedocs.io/en/stable/) for type-checking. Please include type annotations for new code.
+* [mypy](https://mypy.readthedocs.io/en/stable/) for type-checking.
+  Please include type annotations for new code when necessary (e.g. to function
+  signature when introducing a new function).
 * [pytest](https://docs.pytest.org/en/7.1.x/) to run unit tests and report coverage stats. Please aim for (near) full
   coverage of new code.
 
