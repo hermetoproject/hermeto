@@ -36,6 +36,7 @@ from hermeto.core.models.sbom import (
 from hermeto.core.package_managers.general import async_download_files, get_vcs_qualifiers
 from hermeto.core.package_managers.python.common import (
     get_project_packages_from,
+    is_pypi_index,
     make_proxy_override,
 )
 from hermeto.core.package_managers.python.pip.project_files import PyProjectTOML
@@ -207,7 +208,7 @@ def _resolve_uv(
     lockfile_doc = load_lockfile_document(package_dir)
     lock = UvLock.from_toml(lockfile_doc, package_dir.join_within_root(DEFAULT_LOCKFILE_NAME).path)
 
-    of_default_location = lambda p: p.source.location.startswith("https://pypi.org/simple")
+    of_default_location = lambda p: is_pypi_index(p.source.location)
     from_default_registry = lambda p: p.source.kind == "registry" and of_default_location(p)
     _, packages_needing_proxy = partition(from_default_registry, lock.packages)
     adjust_source_urls_to_proxy(packages_needing_proxy)

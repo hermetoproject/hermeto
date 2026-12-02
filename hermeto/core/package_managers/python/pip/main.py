@@ -38,7 +38,11 @@ from hermeto.core.package_managers.general import (
     extract_git_info,
     get_vcs_qualifiers,
 )
-from hermeto.core.package_managers.python.common import ProxyOverride, make_proxy_override
+from hermeto.core.package_managers.python.common import (
+    ProxyOverride,
+    is_pypi_index,
+    make_proxy_override,
+)
 from hermeto.core.package_managers.python.pip.package_distributions import (
     DistributionPackageInfo,
     process_package_distributions,
@@ -427,8 +431,7 @@ def _resolve_and_download_pypi_packages(
     proxy_url = proxy_override.proxy_url if proxy_override is not None else None
     # A proxy must be used only if an index is the standard one, custom indices must
     # be preserved. A custom index would always override proxy.
-    is_standard = lambda index_url: index_url and index_url == pypi_simple.PYPI_SIMPLE_ENDPOINT
-    query_url = proxy_url if (proxy_url is not None and is_standard(index_url)) else index_url
+    query_url = proxy_url if (proxy_url is not None and is_pypi_index(index_url)) else index_url
     if query_url == proxy_url:
         log.info("Using registry proxy %s for registry dependencies", proxy_url)
     requests_auth = aiohttp_auth = None
@@ -451,7 +454,7 @@ def _resolve_and_download_pypi_packages(
     pypi_artifacts = [_PyPIArtifact(req, dpi) for req, dpis in reqs_dpis_zipped for dpi in dpis]
     # If a standard PyPI index is used with proxy URL then proxy URL must be reported,
     # if a custom index is used then proxy URL must not be reported even if set.
-    proxy_to_report = proxy_url if (proxy_url is not None and is_standard(index_url)) else None
+    proxy_to_report = proxy_url if (proxy_url is not None and is_pypi_index(index_url)) else None
     return _download_pypi_packages(
         requirements_file,
         pip_deps_dir,

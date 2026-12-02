@@ -6,7 +6,6 @@ from typing import Any, Literal, Self, assert_never, get_args
 from urllib.parse import ParseResult, parse_qs, unquote, urlparse
 
 import pydantic
-import pypi_simple
 import tomlkit
 from packageurl import PackageURL
 from tomlkit.exceptions import ParseError
@@ -21,7 +20,7 @@ from hermeto.core.errors import (
     UnexpectedFormat,
 )
 from hermeto.core.models.input import PythonBinaryFilters
-from hermeto.core.package_managers.python.common import WheelsFilter
+from hermeto.core.package_managers.python.common import WheelsFilter, is_pypi_index
 from hermeto.core.rooted_path import RootedPath
 
 SUPPORTED_LOCKFILE_VERSION = 1
@@ -70,7 +69,7 @@ class PackageSourceRegistry(pydantic.BaseModel, frozen=True):
     def purl(self, name: str, version: str | None, **_: Any) -> str:
         """Get the purl for a registry-sourced package. Mirrors pip's PyPIPackage._make_purl."""
         qualifiers = None
-        if self.location.rstrip("/") != pypi_simple.PYPI_SIMPLE_ENDPOINT.rstrip("/"):
+        if not is_pypi_index(self.location):
             qualifiers = {"repository_url": self.location}
         return PackageURL(
             type="pypi", name=name, version=version, qualifiers=qualifiers
