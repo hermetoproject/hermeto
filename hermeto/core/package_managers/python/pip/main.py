@@ -427,7 +427,9 @@ def _resolve_and_download_pypi_packages(
     proxy_url = proxy_override.proxy_url if proxy_override is not None else None
     # A proxy must be used only if an index is the standard one, custom indices must
     # be preserved. A custom index would always override proxy.
-    is_standard = lambda index_url: index_url and index_url == pypi_simple.PYPI_SIMPLE_ENDPOINT
+    is_standard = lambda index_url: (
+        index_url and index_url.rstrip("/") == pypi_simple.PYPI_SIMPLE_ENDPOINT.rstrip("/")
+    )
     query_url = proxy_url if (proxy_url is not None and is_standard(index_url)) else index_url
     if query_url == proxy_url:
         log.info("Using registry proxy %s for registry dependencies", proxy_url)
