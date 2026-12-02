@@ -64,9 +64,8 @@ class AbstractAuth(BaseModel, ABC):
         :raises ValueError: if the environment variable is not set
         """
         template = Template(value)
-        for match in template.pattern.finditer(value):
-            name = match.group("named") or match.group("braced")
-            if name is not None and name in os.environ and os.environ[name] == "":
+        for name in template.get_identifiers():
+            if os.environ.get(name) == "":
                 log.warning(
                     "Environment variable %s referenced in auth config is set but empty",
                     name,
