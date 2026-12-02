@@ -37,24 +37,6 @@ class EnvironmentVariable(pydantic.BaseModel, frozen=True):
         string, substitution is a NOOP
         """
 
-        def get_placeholders(t: string.Template) -> set[str]:
-            """Return a set of placeholders in a template.
-
-            Implementation is based on [1] which appeared in 3.11 [2] without additional error
-            handling which we don't need for our mostly internal use case.
-            [1] https://github.com/python/cpython/blob/3b4cd48d2988e74405838accde5edcc3b71bec48/Lib/string.py#L157
-            [2] https://docs.python.org/3.11/library/string.html#string.Template.get_identifiers
-
-            TODO: Drop this after bumping minimum required version to 3.11
-            """
-            placeholders = set()
-            matches = t.pattern.finditer(t.template)
-            for m in matches:
-                if placeholder := m.group("named") or m.group("braced"):
-                    placeholders.add(placeholder)
-
-            return placeholders
-
         # "Recursively" resolve potentially nested variables up to len(mappings) tries
         log.debug(f"Resolving environment variable '{self.name}={self.value}'")
         ret = self.value
@@ -65,9 +47,9 @@ class EnvironmentVariable(pydantic.BaseModel, frozen=True):
             t_old = string.Template(ret)
             ret = t_old.safe_substitute(mappings)
             t_new = string.Template(ret)
-            p_new = get_placeholders(t_new)
+            p_new = set(t_new.get_identifiers())
 
-            substituted |= get_placeholders(t_old) & mappings.keys()
+            substituted |= set(t_old.get_identifiers()) & mappings.keys()
             if substituted & p_new:
                 raise BaseError(
                     f"Detected a cycle in environment variable expansion of '{self.name}'",
