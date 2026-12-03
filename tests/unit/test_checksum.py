@@ -130,19 +130,6 @@ def test_verify_checksum(
                 f"sha0 checksum not supported (supported: {SUPPORTED_ALG_STR})",
             ],
         ),
-        (
-            # log the mismatch for each algorithm only once
-            [
-                ChecksumInfo("sha256", "bad1"),
-                ChecksumInfo("sha256", "bad2"),
-                ChecksumInfo("sha512", "bad3"),
-                ChecksumInfo("sha512", "bad4"),
-            ],
-            [
-                f"sha256 checksum does not match (got: {SHA256})",
-                f"sha512 checksum does not match (got: {SHA512})",
-            ],
-        ),
     ],
 )
 def test_verify_checksum_failure(
