@@ -741,7 +741,7 @@ class SPDXSbom(pydantic.BaseModel):
         )
 
     @classmethod
-    def from_file(cls, path: Path) -> "SPDXSbom":
+    def from_file(cls, path: Path) -> Self:
         """Consume a SPDX json directly from a file."""
         return cls.model_validate_json(path.read_text())
 

@@ -2,7 +2,7 @@
 from collections import UserDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, Self
 
 import yaml
 from semver import Version
@@ -25,7 +25,7 @@ class PnpmLock(UserDict):
         _ensure_lockfile_version_is_supported(self)
 
     @classmethod
-    def from_file(cls, path: Path) -> "PnpmLock":
+    def from_file(cls, path: Path) -> Self:
         """Create a PnpmLock object from a pnpm-lock.yaml file."""
         if not path.exists():
             raise LockfileNotFound(
@@ -47,7 +47,7 @@ class PnpmLock(UserDict):
         return cls(path, documents[-1] if documents else {})
 
     @classmethod
-    def from_dir(cls, path: RootedPath) -> "PnpmLock":
+    def from_dir(cls, path: RootedPath) -> Self:
         """Create a PnpmLock object from a directory containing a pnpm-lock.yaml file."""
         return cls.from_file(path.join_within_root("pnpm-lock.yaml").path)
 

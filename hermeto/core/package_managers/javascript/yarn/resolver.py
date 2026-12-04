@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from textwrap import dedent
-from typing import Any, assert_never
+from typing import Any, Self, assert_never
 from urllib.parse import quote
 
 import pydantic
@@ -102,7 +102,7 @@ class Package:
     cache_path: str | None
 
     @classmethod
-    def from_info_string(cls, info: str) -> "Package":
+    def from_info_string(cls, info: str) -> Self:
         """Create a Package from the output of yarn info."""
         entry = _YarnInfoEntry.model_validate_json(info)
         locator = entry.value

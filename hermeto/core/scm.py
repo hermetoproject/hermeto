@@ -5,7 +5,7 @@ import tarfile
 import tempfile
 from os import PathLike
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, Self
 from urllib.parse import ParseResult, SplitResult, urlparse, urlsplit
 
 import git
@@ -119,7 +119,7 @@ class GitRepo(git.Repo):
     @classmethod
     def clone_from(  # type: ignore[override]
         cls, url: str | PathLike[str], to_path: str | PathLike[str], **kwargs: Any
-    ) -> "GitRepo":
+    ) -> Self:
         """Clone repository and return GitRepo with error handling."""
         try:
             git.Repo.clone_from(url, to_path, **kwargs)

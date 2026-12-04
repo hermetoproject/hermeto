@@ -7,7 +7,7 @@ the dependencies should be implemented in other modules.
 """
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Self
 
 from pyarn import lockfile  # type: ignore
 
@@ -24,7 +24,7 @@ class YarnLock:
     yarn_lockfile: lockfile.Lockfile
 
     @classmethod
-    def from_file(cls, path: RootedPath) -> "YarnLock":
+    def from_file(cls, path: RootedPath) -> Self:
         """Parse the content of a yarn.lock file."""
         try:
             yarn_lockfile = lockfile.Lockfile.from_file(path)
@@ -77,7 +77,7 @@ class Project:
         return pnp_enabled or pnp_cjs_exists or node_modules_exists
 
     @classmethod
-    def from_source_dir(cls, source_dir: RootedPath) -> "Project":
+    def from_source_dir(cls, source_dir: RootedPath) -> Self:
         """Create a Project from a sources directory path."""
         package_json = PackageJson.from_dir(source_dir.path)
         return cls(source_dir, package_json)

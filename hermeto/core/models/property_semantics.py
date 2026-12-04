@@ -53,7 +53,7 @@ class PropertySet:
     uv_package_binary: bool = False
 
     @classmethod
-    def from_properties(cls, props: Iterable[Property]) -> "Self":
+    def from_properties(cls, props: Iterable[Property]) -> Self:
         """Convert a list of SBOM component properties to a PropertySet."""
         # Default values will propagate unless explicitly changed below.
         p = SimpleNamespace(**cls().__dict__)
@@ -123,7 +123,7 @@ class PropertySet:
 
         return sorted(props, key=lambda p: (p.name, p.value))
 
-    def merge(self, other: "Self") -> "Self":
+    def merge(self, other: Self) -> Self:
         """Combine two PropertySets."""
         cls = type(self)
         return cls(

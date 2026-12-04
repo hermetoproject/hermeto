@@ -3,6 +3,7 @@ import json
 import shlex
 from enum import Enum
 from pathlib import Path
+from typing import Self
 
 from hermeto import APP_NAME
 from hermeto.core.errors import UnsupportedFeature
@@ -17,7 +18,7 @@ class EnvFormat(str, Enum):
     sh = "env"
 
     @classmethod
-    def based_on_suffix(cls, filepath: Path) -> "EnvFormat":
+    def based_on_suffix(cls, filepath: Path) -> Self:
         """Determine the EnvFormat from the filename."""
         suffix = filepath.suffix.removeprefix(".")
         try:

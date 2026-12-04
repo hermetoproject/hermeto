@@ -3,7 +3,7 @@ import fnmatch
 import json
 from functools import cached_property
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any, Self, TypedDict
 from urllib.parse import urlparse
 
 from packageurl import PackageURL
@@ -184,7 +184,7 @@ class PackageLock:
         return _Purlifier(pkg_path)
 
     @classmethod
-    def from_file(cls, lockfile_path: RootedPath) -> "PackageLock":
+    def from_file(cls, lockfile_path: RootedPath) -> Self:
         """Create a PackageLock from a package-lock.json file."""
         lockfile_data = _load_json_file(lockfile_path.path)
 
