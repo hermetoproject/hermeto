@@ -5,3 +5,10 @@
 /tests/unit/package_managers/gomod/     @eskultety @filipovskyj02 @ajko-denai
 /tests/integration/gomod/               @eskultety @filipovskyj02 @ajko-denai
 /docs/gomod.md                          @eskultety @filipovskyj02 @ajko-denai
+
+# generic
+/hermeto/core/package_managers/generic/         @eskultety @hitshiroya @ajko-denai
+/tests/unit/package_managers/test_generic.py    @eskultety @hitshiroya @ajko-denai
+/tests/integration/generic/                     @eskultety @hitshiroya @ajko-denai
+/docs/generic.md                                @eskultety @hitshiroya @ajko-denai
+/docs/design/generic-fetcher.md                 @eskultety @hitshiroya @ajko-denai
