@@ -43,6 +43,10 @@
 /docs/bundler.md                        @a-ovchinnikov @derasdf
 /docs/design/bundler.md                 @a-ovchinnikov @derasdf
 
+# javascript
+/hermeto/core/package_managers/javascript/  @derasdf @tnevrlka @ajko-denai
+/tests/unit/package_managers/javascript/    @derasdf @tnevrlka @ajko-denai
+
 # npm
 /hermeto/core/package_managers/javascript/npm/  @derasdf @tnevrlka @ajko-denai
 /tests/unit/package_managers/javascript/npm/    @derasdf @tnevrlka @ajko-denai
