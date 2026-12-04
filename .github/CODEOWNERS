@@ -13,6 +13,10 @@
 /docs/generic.md                                @eskultety @hitshiroya @ajko-denai
 /docs/design/generic-fetcher.md                 @eskultety @hitshiroya @ajko-denai
 
+# python
+/hermeto/core/package_managers/python/  @eskultety @a-ovchinnikov @hitshiroya
+/tests/unit/package_managers/python/    @eskultety @a-ovchinnikov @hitshiroya
+
 # pip
 /hermeto/core/package_managers/python/pip/  @eskultety @a-ovchinnikov @hitshiroya
 /tests/unit/package_managers/python/pip/    @eskultety @a-ovchinnikov @hitshiroya
