@@ -115,7 +115,7 @@ OUTFILE_OPTION = typer.Option(
 )
 
 
-class SBOMFormat(str, enum.Enum):
+class SBOMFormat(enum.StrEnum):
     """The type of SBOM to generate."""
 
     cyclonedx = "cyclonedx"

@@ -56,7 +56,7 @@ class ColoredFormatter(logging.Formatter):
         return super().format(record)
 
 
-class LogLevel(str, enum.Enum):
+class LogLevel(enum.StrEnum):
     """Valid log levels."""
 
     DEBUG = "DEBUG"

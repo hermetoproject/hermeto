@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from types import SimpleNamespace
 from typing import Self, assert_never
 
@@ -10,7 +10,7 @@ import pydantic
 from hermeto import APP_NAME
 
 
-class PropertyEnum(str, Enum):
+class PropertyEnum(StrEnum):
     """Property names literals. Workarounds Literals inflexibility."""
 
     PROP_BUNDLER_PACKAGE_BINARY = f"{APP_NAME}:bundler:package:binary"
@@ -24,9 +24,6 @@ class PropertyEnum(str, Enum):
     PROP_RPM_SUMMARY = f"{APP_NAME}:rpm_summary"
     PROP_UV_PACKAGE_BINARY = f"{APP_NAME}:uv:package:binary"
     PROP_UV_PACKAGE_BUILD_DEPENDENCY = f"{APP_NAME}:uv:package:build-dependency"
-
-    def __str__(self) -> str:
-        return self.value
 
 
 class Property(pydantic.BaseModel):
