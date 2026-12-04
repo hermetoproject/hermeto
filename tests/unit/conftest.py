@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import os
-import sys
 import tarfile
 from pathlib import Path
 
@@ -47,10 +46,7 @@ def data_dir() -> Path:
 def golang_repo_path(data_dir: Path, tmp_path: Path) -> Path:
     """Return extracted Golang git repository inside a temporary directory."""
     with tarfile.open(data_dir / "archives" / "golang_git_repo.tar.gz") as tar:
-        if sys.version_info >= (3, 12):
-            tar.extractall(tmp_path, filter="fully_trusted")
-        else:
-            tar.extractall(tmp_path)
+        tar.extractall(tmp_path, filter="fully_trusted")
 
     return tmp_path / "golang_git_repo"
 

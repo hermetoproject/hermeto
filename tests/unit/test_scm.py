@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import filecmp
-import sys
 import tarfile
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -91,10 +90,7 @@ def test_clone_as_tarball(golang_repo_path: Path, tmp_path: Path) -> None:
     clone_as_tarball(f"file://{original_path}", INITIAL_COMMIT, to_path)
 
     with tarfile.open(to_path) as tar:
-        if sys.version_info >= (3, 12):
-            tar.extractall(tmp_path / "my-repo", filter="fully_trusted")
-        else:
-            tar.extractall(tmp_path / "my-repo")
+        tar.extractall(tmp_path / "my-repo", filter="fully_trusted")
 
     my_path = tmp_path / "my-repo" / "app"
 
