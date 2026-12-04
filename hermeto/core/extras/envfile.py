@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import json
 import shlex
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 from typing import Self
 
@@ -10,7 +10,7 @@ from hermeto.core.errors import UnsupportedFeature
 from hermeto.core.models.output import BuildConfig
 
 
-class EnvFormat(str, Enum):
+class EnvFormat(StrEnum):
     """Supported environment file formats."""
 
     json = "json"
