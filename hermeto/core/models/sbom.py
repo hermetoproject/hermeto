@@ -17,7 +17,7 @@ import pydantic
 from more_itertools import first_true, flatten
 from packageurl import PackageURL
 
-from hermeto import APP_NAME
+from hermeto import APP_NAME, APP_VERSION
 from hermeto.core.errors import UnexpectedFormat
 from hermeto.core.models.property_semantics import Property, PropertyEnum, PropertySet
 
@@ -220,12 +220,13 @@ class Tool(pydantic.BaseModel):
 
     vendor: str
     name: str
+    version: str | None = None
 
 
 class Metadata(pydantic.BaseModel):
     """Metadata field in a SBOM."""
 
-    tools: list[Tool] = [Tool(vendor="red hat", name=APP_NAME)]
+    tools: list[Tool] = [Tool(vendor="red hat", name=APP_NAME, version=APP_VERSION)]
 
 
 def spdx_now() -> datetime:
@@ -453,7 +454,9 @@ class Sbom(pydantic.BaseModel):
         # Main function body.
         packages = [create_document_root()] + libs_to_packages(self.components)
         relationships = [create_root_relationship()] + link_to_root(packages)
-        creator = lambda tool: [f"Tool: {tool.name}", f"Organization: {tool.vendor}"]
+        # SPDX expects tool creators in the "Tool: <name>-<version>" form
+        tool_id = lambda tool: f"{tool.name}-{tool.version}" if tool.version else tool.name
+        creator = lambda tool: [f"Tool: {tool_id(tool)}", f"Organization: {tool.vendor}"]
         return SPDXSbom(
             packages=packages,
             relationships=relationships,
@@ -968,17 +971,18 @@ def _partial_component(
 def convert_creators_to_tools(creators: Iterable[str]) -> list[Tool]:
     """Convert creators to tools."""
     tools = []
-    name, vendor = None, None
+    name, vendor, version = None, None, None
     # Following approach is used as position of "Organization" and "Tool" is not
     # guaranteed by the standard
     for creator in creators:
         if creator.startswith("Organization:"):
             vendor = creator.replace("Organization:", "").strip()
         elif creator.startswith("Tool:"):
-            name = creator.replace("Tool:", "").strip()
+            # Only Hermeto SBOMs are supported, there is no dash in the tool name
+            name, _, version = creator.replace("Tool:", "").strip().partition("-")
         if name is not None and vendor is not None:
-            tools.append(Tool(vendor=vendor, name=name))
-            name, vendor = None, None
+            tools.append(Tool(vendor=vendor, name=name, version=version or None))
+            name, vendor, version = None, None, None
     return tools
 
 
