@@ -12,3 +12,9 @@
 /tests/integration/generic/                     @eskultety @hitshiroya @ajko-denai
 /docs/generic.md                                @eskultety @hitshiroya @ajko-denai
 /docs/design/generic-fetcher.md                 @eskultety @hitshiroya @ajko-denai
+
+# pip
+/hermeto/core/package_managers/python/pip/  @eskultety @a-ovchinnikov @hitshiroya
+/tests/unit/package_managers/python/pip/    @eskultety @a-ovchinnikov @hitshiroya
+/tests/integration/pip/                     @eskultety @a-ovchinnikov @hitshiroya
+/docs/pip.md                                @eskultety @a-ovchinnikov @hitshiroya
