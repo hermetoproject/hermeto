@@ -1,0 +1,82 @@
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# gomod
+/hermeto/core/package_managers/gomod/   @eskultety @filipovskyj02 @ajko-denai
+/tests/unit/package_managers/gomod/     @eskultety @filipovskyj02 @ajko-denai
+/tests/integration/gomod/               @eskultety @filipovskyj02 @ajko-denai
+/docs/gomod.md                          @eskultety @filipovskyj02 @ajko-denai
+
+# generic
+/hermeto/core/package_managers/generic/         @eskultety @hitshiroya @ajko-denai
+/tests/unit/package_managers/test_generic.py    @eskultety @hitshiroya @ajko-denai
+/tests/integration/generic/                     @eskultety @hitshiroya @ajko-denai
+/docs/generic.md                                @eskultety @hitshiroya @ajko-denai
+/docs/design/generic-fetcher.md                 @eskultety @hitshiroya @ajko-denai
+
+# python
+/hermeto/core/package_managers/python/  @eskultety @a-ovchinnikov @hitshiroya
+/tests/unit/package_managers/python/    @eskultety @a-ovchinnikov @hitshiroya
+
+# pip
+/hermeto/core/package_managers/python/pip/  @eskultety @a-ovchinnikov @hitshiroya
+/tests/unit/package_managers/python/pip/    @eskultety @a-ovchinnikov @hitshiroya
+/tests/integration/pip/                     @eskultety @a-ovchinnikov @hitshiroya
+/docs/pip.md                                @eskultety @a-ovchinnikov @hitshiroya
+
+# uv
+/hermeto/core/package_managers/python/uv/   @a-ovchinnikov @hitshiroya
+/tests/unit/package_managers/python/uv/     @a-ovchinnikov @hitshiroya
+/tests/integration/uv/                      @a-ovchinnikov @hitshiroya
+/docs/design/uv.md                          @a-ovchinnikov @hitshiroya
+
+# cargo
+/hermeto/core/package_managers/cargo/   @a-ovchinnikov @filipovskyj02 @tnevrlka
+/tests/unit/package_managers/cargo/     @a-ovchinnikov @filipovskyj02 @tnevrlka
+/tests/integration/cargo/               @a-ovchinnikov @filipovskyj02 @tnevrlka
+/docs/cargo.md                          @a-ovchinnikov @filipovskyj02 @tnevrlka
+/docs/design/cargo-support.md           @a-ovchinnikov @filipovskyj02 @tnevrlka
+
+# bundler
+/hermeto/core/package_managers/bundler/ @a-ovchinnikov @derasdf
+/tests/unit/package_managers/bundler/   @a-ovchinnikov @derasdf
+/tests/integration/bundler/             @a-ovchinnikov @derasdf
+/docs/bundler.md                        @a-ovchinnikov @derasdf
+/docs/design/bundler.md                 @a-ovchinnikov @derasdf
+
+# javascript
+/hermeto/core/package_managers/javascript/  @derasdf @tnevrlka @ajko-denai @taylormadore
+/tests/unit/package_managers/javascript/    @derasdf @tnevrlka @ajko-denai @taylormadore
+
+# npm
+/hermeto/core/package_managers/javascript/npm/  @derasdf @tnevrlka @ajko-denai @taylormadore
+/tests/unit/package_managers/javascript/npm/    @derasdf @tnevrlka @ajko-denai @taylormadore
+/tests/integration/npm/                         @derasdf @tnevrlka @ajko-denai @taylormadore
+/docs/npm.md                                    @derasdf @tnevrlka @ajko-denai @taylormadore
+
+# pnpm
+/hermeto/core/package_managers/javascript/pnpm/ @derasdf @tnevrlka @ajko-denai @taylormadore
+/tests/unit/package_managers/javascript/pnpm/   @derasdf @tnevrlka @ajko-denai @taylormadore
+/tests/integration/pnpm/                        @derasdf @tnevrlka @ajko-denai @taylormadore
+/docs/pnpm.md                                   @derasdf @tnevrlka @ajko-denai @taylormadore
+/docs/design/pnpm.md                            @derasdf @tnevrlka @ajko-denai @taylormadore
+
+# yarn
+/hermeto/core/package_managers/javascript/yarn/          @tnevrlka @ajko-denai @taylormadore
+/hermeto/core/package_managers/javascript/yarn_classic/  @tnevrlka @ajko-denai @taylormadore
+/hermeto/core/package_managers/javascript/metayarn.py    @tnevrlka @ajko-denai @taylormadore
+/tests/unit/package_managers/javascript/yarn/            @tnevrlka @ajko-denai @taylormadore
+/tests/unit/package_managers/javascript/yarn_classic/    @tnevrlka @ajko-denai @taylormadore
+/tests/unit/package_managers/javascript/test_metayarn.py @tnevrlka @ajko-denai @taylormadore
+/tests/integration/yarn/                                 @tnevrlka @ajko-denai @taylormadore
+/tests/integration/yarn_classic/                         @tnevrlka @ajko-denai @taylormadore
+/docs/yarn.md                                            @tnevrlka @ajko-denai @taylormadore
+/docs/yarn_classic.md                                    @tnevrlka @ajko-denai @taylormadore
+/docs/design/yarn-v1.md                                  @tnevrlka @ajko-denai @taylormadore
+/docs/design/yarnberry.md                                @tnevrlka @ajko-denai @taylormadore
+
+# rpm
+/hermeto/core/package_managers/rpm/ @eskultety @tnevrlka
+/tests/unit/package_managers/rpm/   @eskultety @tnevrlka
+/tests/integration/rpm/             @eskultety @tnevrlka
+/docs/rpm.md                        @eskultety @tnevrlka
+/docs/design/rpm.md                 @eskultety @tnevrlka
