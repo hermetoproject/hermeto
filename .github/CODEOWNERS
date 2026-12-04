@@ -28,3 +28,10 @@
 /tests/unit/package_managers/python/uv/     @a-ovchinnikov @hitshiroya
 /tests/integration/uv/                      @a-ovchinnikov @hitshiroya
 /docs/design/uv.md                          @a-ovchinnikov @hitshiroya
+
+# cargo
+/hermeto/core/package_managers/cargo/   @a-ovchinnikov @filipovskyj02 @tnevrlka
+/tests/unit/package_managers/cargo/     @a-ovchinnikov @filipovskyj02 @tnevrlka
+/tests/integration/cargo/               @a-ovchinnikov @filipovskyj02 @tnevrlka
+/docs/cargo.md                          @a-ovchinnikov @filipovskyj02 @tnevrlka
+/docs/design/cargo-support.md           @a-ovchinnikov @filipovskyj02 @tnevrlka
