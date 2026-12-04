@@ -58,6 +58,42 @@ def write_cargo_lock(rooted_path: RootedPath, content: str) -> None:
             None,
             id="virtual_workspace_without_version",
         ),
+        pytest.param(
+            """
+            [package]
+            name = "my-project"
+            version.workspace = true
+
+            [workspace.package]
+            version = "1.2.3"
+            """,
+            "my-project",
+            "1.2.3",
+            id="package_inherits_workspace_version",
+        ),
+        pytest.param(
+            """
+            [package]
+            name = "my-project"
+            version = { workspace = true }
+
+            [workspace.package]
+            version = "1.2.3"
+            """,
+            "my-project",
+            "1.2.3",
+            id="package_inherits_workspace_version_inline_table",
+        ),
+        pytest.param(
+            """
+            [package]
+            name = "my-project"
+            version.workspace = true
+            """,
+            "my-project",
+            None,
+            id="package_inherits_version_from_a_workspace_elsewhere",
+        ),
     ],
 )
 def test_resolve_main_package(
