@@ -73,3 +73,10 @@
 /docs/yarn_classic.md                                    @tnevrlka @ajko-denai
 /docs/design/yarn-v1.md                                  @tnevrlka @ajko-denai
 /docs/design/yarnberry.md                                @tnevrlka @ajko-denai
+
+# rpm
+/hermeto/core/package_managers/rpm/ @eskultety @tnevrlka
+/tests/unit/package_managers/rpm/   @eskultety @tnevrlka
+/tests/integration/rpm/             @eskultety @tnevrlka
+/docs/rpm.md                        @eskultety @tnevrlka
+/docs/design/rpm.md                 @eskultety @tnevrlka
