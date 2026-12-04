@@ -2,7 +2,7 @@
 from collections.abc import Mapping
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Literal, get_args
+from typing import Any, Literal, assert_never, get_args
 from urllib.parse import ParseResult, parse_qs, unquote, urlparse
 
 import pydantic
@@ -10,7 +10,6 @@ import pypi_simple
 import tomlkit
 from packageurl import PackageURL
 from tomlkit.exceptions import ParseError
-from typing_extensions import assert_never
 
 from hermeto.core.checksum import ChecksumInfo
 from hermeto.core.errors import (
