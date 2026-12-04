@@ -35,3 +35,10 @@
 /tests/integration/cargo/               @a-ovchinnikov @filipovskyj02 @tnevrlka
 /docs/cargo.md                          @a-ovchinnikov @filipovskyj02 @tnevrlka
 /docs/design/cargo-support.md           @a-ovchinnikov @filipovskyj02 @tnevrlka
+
+# bundler
+/hermeto/core/package_managers/bundler/ @a-ovchinnikov @derasdf
+/tests/unit/package_managers/bundler/   @a-ovchinnikov @derasdf
+/tests/integration/bundler/             @a-ovchinnikov @derasdf
+/docs/bundler.md                        @a-ovchinnikov @derasdf
+/docs/design/bundler.md                 @a-ovchinnikov @derasdf
