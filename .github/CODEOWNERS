@@ -18,3 +18,9 @@
 /tests/unit/package_managers/python/pip/    @eskultety @a-ovchinnikov @hitshiroya
 /tests/integration/pip/                     @eskultety @a-ovchinnikov @hitshiroya
 /docs/pip.md                                @eskultety @a-ovchinnikov @hitshiroya
+
+# uv
+/hermeto/core/package_managers/python/uv/   @a-ovchinnikov @hitshiroya
+/tests/unit/package_managers/python/uv/     @a-ovchinnikov @hitshiroya
+/tests/integration/uv/                      @a-ovchinnikov @hitshiroya
+/docs/design/uv.md                          @a-ovchinnikov @hitshiroya
