@@ -10,7 +10,7 @@ from collections import UserDict
 from collections.abc import Collection, Sequence
 from functools import cache, cached_property, total_ordering
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import pydantic
 from more_itertools import first
@@ -103,7 +103,7 @@ class GoVersion(version.Version):
         super().__init__(ver)
 
     @classmethod
-    def max(cls) -> "GoVersion":
+    def max(cls) -> Self:
         """Instantiate and return a GoVersion object with the maximum supported version of Go."""
         return cls(cls.MAX_VERSION)
 
@@ -179,7 +179,7 @@ class Go:
         return self.version < other.version
 
     @classmethod
-    def from_missing_toolchain(cls, release: str, binary: str = "go") -> "Go":
+    def from_missing_toolchain(cls, release: str, binary: str = "go") -> Self:
         """Fetch and install an alternative version of main Go toolchain.
 
         This method should only ever be needed with local installs, but not in container
@@ -305,7 +305,7 @@ class GoWork(UserDict):
         self._path = go_work_path
 
     @classmethod
-    def from_file(cls, go_work_path: RootedPath, go: Go) -> "GoWork":
+    def from_file(cls, go_work_path: RootedPath, go: Go) -> Self:
         """Instantiate GoWork from an absolute path to the go.work file."""
         go_work_json = cls._get_go_work(go, {"env": {"GOWORK": go_work_path.path}})
         data = ParsedGoWork.model_validate_json(go_work_json).model_dump()

@@ -1028,7 +1028,7 @@ class GoCacheTemporaryDirectory(tempfile.TemporaryDirectory):
         # store the exact toolchain instance that was used for all actions within the context
         self._go_instance: Go | None = None
 
-    def __enter__(self) -> "Self":
+    def __enter__(self) -> Self:
         super().__enter__()
         return self
 
@@ -1057,7 +1057,7 @@ class ModuleVersionResolver:
         self._commit = commit
 
     @classmethod
-    def from_repo_path(cls, repo_path: RootedPath) -> "Self":
+    def from_repo_path(cls, repo_path: RootedPath) -> Self:
         """Fetch tags from a git Repo and return a ModuleVersionResolver."""
         repo = GitRepo(repo_path)
         commit = repo.commit(repo.rev_parse("HEAD").hexsha)
@@ -1076,7 +1076,7 @@ class ModuleVersionResolver:
         return cls(repo, commit)
 
     @classmethod
-    def from_non_git_source(cls) -> "Self":
+    def from_non_git_source(cls) -> Self:
         """Return a resolver for non-git sources that produces a dummy pseudo-version."""
         resolver = cls.__new__(cls)
         resolver._repo = None  # type: ignore[assignment]

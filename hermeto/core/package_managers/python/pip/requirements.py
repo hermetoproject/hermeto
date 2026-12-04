@@ -6,7 +6,7 @@ import io
 import logging
 import re
 from collections.abc import Iterator
-from typing import IO, Any, Literal
+from typing import IO, Any, Literal, Self
 from urllib import parse as urlparse
 
 from packaging.requirements import InvalidRequirement, Requirement
@@ -82,7 +82,7 @@ class PipRequirementsFile:
     @classmethod
     def from_requirements_and_options(
         cls, requirements: list["PipRequirement"], options: list[str]
-    ) -> "PipRequirementsFile":
+    ) -> Self:
         """Create a new PipRequirementsFile instance from given parameters.
 
         :param list requirements: list of PipRequirement instances
@@ -290,11 +290,11 @@ class PipRequirement(Requirement):
     def __hash__(self) -> int:
         return hash((super().__hash__(), self.kind))
 
-    def copy(self) -> "PipRequirement":
+    def copy(self) -> Self:
         """Return an unmodified clone of this requirement."""
         return self.update(None, None)
 
-    def update(self, url: str | None = None, hashes: list[str] | None = None) -> "PipRequirement":
+    def update(self, url: str | None = None, hashes: list[str] | None = None) -> Self:
         """Return a clone of this requirement, optionally changing the URL and/or hashes.
 
         :param str url: set a new direct access URL for the requirement. If provided, the
@@ -338,7 +338,7 @@ class PipRequirement(Requirement):
         return requirement
 
     @classmethod
-    def from_line(cls, line: str, options: list[str]) -> "PipRequirement":
+    def from_line(cls, line: str, options: list[str]) -> Self:
         """Create an instance of PipRequirement from the given requirement and its options.
 
         Only ``url`` and ``vcs`` direct access requirements are supported. ``file`` is not.

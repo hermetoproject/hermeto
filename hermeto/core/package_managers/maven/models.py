@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -22,7 +22,7 @@ class MavenLockfile(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     @classmethod
-    def from_file(cls, path: Path) -> "MavenLockfile":
+    def from_file(cls, path: Path) -> Self:
         """Create a MavenLockfile object from the provided path."""
         if not path.exists():
             raise LockfileNotFound(

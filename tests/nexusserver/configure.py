@@ -4,7 +4,7 @@
 
 import logging
 import subprocess
-from typing import Any
+from typing import Any, Self
 
 import requests
 import typer
@@ -60,7 +60,7 @@ class NexusClient:
         self.http_timeout = http_timeout
         self.session = requests.Session()
 
-    def __enter__(self) -> "NexusClient":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc: object) -> None:

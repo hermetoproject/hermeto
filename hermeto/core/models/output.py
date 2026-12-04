@@ -3,7 +3,7 @@ import logging
 import string
 from copy import deepcopy
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import pydantic
 
@@ -134,7 +134,7 @@ class RequestOutput(pydantic.BaseModel):
             annotations=self.annotations, components=merge_component_properties(self.components)
         )
 
-    def __add__(self, other: "RequestOutput") -> "RequestOutput":
+    def __add__(self, other: Self) -> Self:
         if not isinstance(other, self.__class__):
             raise TypeError(f"Cannot add {type(other)} to {self.__class__.__name__}")
 
@@ -171,7 +171,7 @@ class RequestOutput(pydantic.BaseModel):
         )
 
     @classmethod
-    def empty(cls) -> "RequestOutput":
+    def empty(cls) -> Self:
         """Return an empty RequestOutput."""
         return cls(annotations=[], components=[], build_config=BuildConfig())
 
@@ -183,7 +183,7 @@ class RequestOutput(pydantic.BaseModel):
         project_files: list[ProjectFile] | None = None,
         options: dict[str, Any] | None = None,
         annotations: list[Annotation] | None = None,
-    ) -> "RequestOutput":
+    ) -> Self:
         """Create a RequestOutput from components, environment variables and project files."""
         if environment_variables is None:
             environment_variables = []
@@ -194,7 +194,7 @@ class RequestOutput(pydantic.BaseModel):
         if annotations is None:
             annotations = []
 
-        return RequestOutput(
+        return cls(
             annotations=annotations,
             components=components,
             build_config=BuildConfig(

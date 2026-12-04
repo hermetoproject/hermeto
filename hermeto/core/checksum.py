@@ -6,7 +6,7 @@ import logging
 from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
 from hermeto.core.errors import ChecksumVerificationFailed, InvalidChecksum, MissingChecksum
 from hermeto.core.type_aliases import StrPath
@@ -27,7 +27,7 @@ class ChecksumInfo(NamedTuple):
         return f"{self.algorithm}:{self.hexdigest}"
 
     @classmethod
-    def from_sri(cls, sri: str) -> "ChecksumInfo":
+    def from_sri(cls, sri: str) -> Self:
         """Convert the input Subresource Integrity value to ChecksumInfo.
 
         The integrity string may contain multiple hashes separated by whitespace according to the
@@ -61,7 +61,7 @@ class ChecksumInfo(NamedTuple):
         try:
             # If best is None, unpacking will raise TypeError
             _, alg, val = best  # type: ignore[misc]
-            return ChecksumInfo(alg, base64.b64decode(val).hex())
+            return cls(alg, base64.b64decode(val).hex())
         except (TypeError, binascii.Error) as e:
             # best is None (no valid checksum found) -> pass None
             # best contains malformed data -> pass the malformed value
@@ -84,10 +84,10 @@ class ChecksumInfo(NamedTuple):
                 ) from e
 
     @classmethod
-    def from_hash(cls, h: str) -> "ChecksumInfo":
+    def from_hash(cls, h: str) -> Self:
         """Convert the input hash to ChecksumInfo."""
         algorithm, _, digest = h.partition(":")
-        return ChecksumInfo(algorithm, digest)
+        return cls(algorithm, digest)
 
 
 class _MismatchInfo(NamedTuple):

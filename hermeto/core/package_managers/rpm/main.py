@@ -9,7 +9,7 @@ from configparser import ConfigParser
 from dataclasses import dataclass
 from os import PathLike
 from pathlib import Path
-from typing import Any, no_type_check
+from typing import Any, Self, no_type_check
 
 import yaml
 from packageurl import PackageURL
@@ -58,7 +58,7 @@ class Package:
     modularity_label: str | None = None
 
     @classmethod
-    def from_filepath(cls, rpm_filepath: Path, rpm_download_metadata: dict[str, Any]) -> "Package":
+    def from_filepath(cls, rpm_filepath: Path, rpm_download_metadata: dict[str, Any]) -> Self:
         """Instantiate a package dataclass instance from a download RPM file path."""
         kwargs: dict[str, str | None] = {}
         kwargs.update(cls._query_rpm_fields(rpm_filepath))

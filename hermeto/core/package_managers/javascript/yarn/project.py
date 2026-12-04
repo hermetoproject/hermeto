@@ -10,7 +10,7 @@ import logging
 import re
 from collections import UserDict
 from pathlib import Path
-from typing import Any, NamedTuple, TypedDict
+from typing import Any, NamedTuple, Self, TypedDict
 
 import semver
 import yaml
@@ -52,7 +52,7 @@ class YarnRc(UserDict):
             yaml.safe_dump(self.data, f)
 
     @classmethod
-    def from_file(cls, file_path: RootedPath) -> "YarnRc":
+    def from_file(cls, file_path: RootedPath) -> Self:
         """Parse the content of a yarnrc file."""
         try:
             with file_path.open("r") as f:
@@ -120,7 +120,7 @@ class Project(NamedTuple):
         return self.source_dir.join_within_root(self.yarn_rc.get("cacheFolder", "./.yarn/cache"))
 
     @classmethod
-    def from_source_dir(cls, source_dir: RootedPath) -> "Project":
+    def from_source_dir(cls, source_dir: RootedPath) -> Self:
         """Create a Project from a sources directory path.
 
         Validates yarnrc paths, rejects zero-installs, and requires a lockfile
