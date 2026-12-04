@@ -1,0 +1,58 @@
+name: Dismiss Dependabot alerts from tests
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs: {}
+
+jobs:
+  dismiss:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          # TODO: app-id is deprecated, but actionlint does not support client-id yet
+          # https://github.com/rhysd/actionlint/issues/669
+          app-id: ${{ vars.DEPENDABOT_ALERTS_APP_ID }}
+          private-key: ${{ secrets.DEPENDABOT_ALERTS_APP_PRIVATE_KEY }}
+          permission-vulnerability-alerts: write
+
+      - name: Dismiss test alerts
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          IGNORE_PATH: "tests/"
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          script: |
+            const { IGNORE_PATH } = process.env
+            const { owner, repo } = context.repo
+
+            const alerts = await github.paginate(
+              github.rest.dependabot.listAlertsForRepo,
+              {
+                owner,
+                repo,
+                state: "open",
+                per_page: 100,  // API maximum
+              },
+            )
+            const ignoredAlerts = alerts.filter(
+              (alert) => alert.dependency.manifest_path.startsWith(IGNORE_PATH),
+            )
+
+            for (const alert of ignoredAlerts) {
+              core.info(`Dismissing alert #${alert.number} (${alert.dependency.manifest_path})`)
+
+              await github.rest.dependabot.updateAlert({
+                owner,
+                repo,
+                alert_number: alert.number,
+                state: "dismissed",
+                dismissed_reason: "not_used",
+                dismissed_comment: "Alert originated from an ignored path",
+              })
+            }
+
+            core.info(`Dismissed ${ignoredAlerts.length} alert(s)`)
