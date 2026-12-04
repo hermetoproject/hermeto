@@ -134,9 +134,10 @@ def _resolve_main_package(package_dir: RootedPath) -> tuple[str, str | None]:
     name = package_info.get("name", package_dir.stem)
     version = package_info.get("version", None)
 
-    # check for a workspace package version
+    # check for a workspace package version: the package has none of its own, or
+    # inherits it with `version.workspace = true`
     # https://doc.rust-lang.org/cargo/reference/workspaces.html#the-package-table
-    if version is None:
+    if version is None or isinstance(version, dict):
         version = workspace_info.get("package", {}).get("version")
 
     return name, version
