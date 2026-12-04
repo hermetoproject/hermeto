@@ -1,0 +1,112 @@
+{
+  "annotations": [
+    {
+      "annotator": {
+        "organization": {
+          "name": "red hat"
+        }
+      },
+      "subjects": [
+        "pkg:golang/example.com/app@v0.0.0-19700101000000-b500cc7cb815?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73",
+        "pkg:golang/example.com/app@v0.0.0-19700101000000-b500cc7cb815?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73",
+        "pkg:golang/example.com/local@v0.0.0-19700101000000-b500cc7cb815?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73#deps/local",
+        "pkg:golang/example.com/local@v0.0.0-19700101000000-b500cc7cb815?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73#deps/local",
+        "pkg:golang/example.com/submodule@v0.0.0-19700101000000-b500cc7cb815?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/submodules/submodule.git%403f609aa78168c1631d88dd66f2cb290cad9326b5#component",
+        "pkg:golang/example.com/submodule@v0.0.0-19700101000000-b500cc7cb815?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/submodules/submodule.git%403f609aa78168c1631d88dd66f2cb290cad9326b5#component"
+      ],
+      "text": "hermeto:backend:gomod",
+      "timestamp": "2025-01-01T00:00:00Z"
+    }
+  ],
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:golang/example.com/app@v0.0.0-19700101000000-b500cc7cb815?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73",
+      "name": "example.com/app",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:golang/example.com/app@v0.0.0-19700101000000-b500cc7cb815?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73",
+      "type": "library",
+      "version": "v0.0.0-19700101000000-b500cc7cb815"
+    },
+    {
+      "bom-ref": "pkg:golang/example.com/app@v0.0.0-19700101000000-b500cc7cb815?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73",
+      "name": "example.com/app",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:golang/example.com/app@v0.0.0-19700101000000-b500cc7cb815?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73",
+      "type": "library",
+      "version": "v0.0.0-19700101000000-b500cc7cb815"
+    },
+    {
+      "bom-ref": "pkg:golang/example.com/local@v0.0.0-19700101000000-b500cc7cb815?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73#deps/local",
+      "name": "example.com/local",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:golang/example.com/local@v0.0.0-19700101000000-b500cc7cb815?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73#deps/local",
+      "type": "library",
+      "version": "v0.0.0-19700101000000-b500cc7cb815"
+    },
+    {
+      "bom-ref": "pkg:golang/example.com/local@v0.0.0-19700101000000-b500cc7cb815?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73#deps/local",
+      "name": "example.com/local",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:golang/example.com/local@v0.0.0-19700101000000-b500cc7cb815?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40b500cc7cb815482e008d8582c4fc93ef9792ff73#deps/local",
+      "type": "library",
+      "version": "v0.0.0-19700101000000-b500cc7cb815"
+    },
+    {
+      "bom-ref": "pkg:golang/example.com/submodule@v0.0.0-19700101000000-b500cc7cb815?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/submodules/submodule.git%403f609aa78168c1631d88dd66f2cb290cad9326b5#component",
+      "name": "example.com/submodule",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:golang/example.com/submodule@v0.0.0-19700101000000-b500cc7cb815?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/submodules/submodule.git%403f609aa78168c1631d88dd66f2cb290cad9326b5#component",
+      "type": "library",
+      "version": "v0.0.0-19700101000000-b500cc7cb815"
+    },
+    {
+      "bom-ref": "pkg:golang/example.com/submodule@v0.0.0-19700101000000-b500cc7cb815?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/submodules/submodule.git%403f609aa78168c1631d88dd66f2cb290cad9326b5#component",
+      "name": "example.com/submodule",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:golang/example.com/submodule@v0.0.0-19700101000000-b500cc7cb815?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/submodules/submodule.git%403f609aa78168c1631d88dd66f2cb290cad9326b5#component",
+      "type": "library",
+      "version": "v0.0.0-19700101000000-b500cc7cb815"
+    }
+  ],
+  "metadata": {
+    "tools": [
+      {
+        "name": "hermeto",
+        "vendor": "red hat"
+      }
+    ]
+  },
+  "specVersion": "1.6",
+  "version": 1
+}

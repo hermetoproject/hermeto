@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
+submodules:
+  - source_dir: submodule
+    path_in_parent: submodule

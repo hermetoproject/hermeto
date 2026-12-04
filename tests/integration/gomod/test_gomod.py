@@ -115,6 +115,22 @@ SCENARIOS_DIR = Path(__file__).parent / "scenarios"
             ),
             id="gomod_workspaces",
         ),
+        pytest.param(
+            utils.TestParameters(
+                packages=({"path": "a", "type": "gomod"}, {"path": "b", "type": "gomod"}),
+            ),
+            id="gomod_same_module_paths",
+        ),
+        pytest.param(
+            utils.TestParameters(
+                packages=(
+                    {"path": "hello", "type": "gomod"},
+                    {"path": "hi/hiii", "type": "gomod"},
+                    {"path": "hello/hi/hiii", "type": "gomod"},
+                ),
+            ),
+            id="gomod_workspace_identity",
+        ),
     ],
 )
 def test_gomod_packages(
@@ -284,6 +300,29 @@ def test_gomod_with_symlinked_submodule_path(
         tmp_path,
         test_case,
         utils.TestParameters(packages=({"path": ".", "type": "gomod"},)),
+        repo_dir,
+        SCENARIOS_DIR,
+        hermeto_image,
+    )
+
+
+def test_gomod_local_reference_identity(hermeto_image: utils.HermetoImage, tmp_path: Path) -> None:
+    test_case = "gomod_local_reference_identity"
+    repo_dir = utils.create_synthetic_repo(tmp_path, SCENARIOS_DIR / test_case)
+    # The scenario copier dereferences symlinks, so create the alias in the resulting repo.
+    (repo_dir / "alias").symlink_to("deps/local", target_is_directory=True)
+    utils._commit_synthetic_repo(GitRepo(repo_dir), "Add local module alias")
+
+    utils.fetch_deps_and_check_output(
+        tmp_path,
+        test_case,
+        utils.TestParameters(
+            packages=(
+                {"path": ".", "type": "gomod"},
+                {"path": "alias", "type": "gomod"},
+                {"path": "submodule/component", "type": "gomod"},
+            ),
+        ),
         repo_dir,
         SCENARIOS_DIR,
         hermeto_image,

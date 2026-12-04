@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: GPL-3.0-only
+go 1.21
+
+use (
+	./hello
+	./hi/hiii
+	./hello/hi/hiii
+)
+
+replace example.com/dep => ./dep

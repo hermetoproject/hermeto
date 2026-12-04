@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import json
 import os
 import textwrap
 from collections.abc import Iterator
@@ -8,6 +9,7 @@ from unittest import mock
 
 import git
 import pytest
+from packageurl import PackageURL
 
 from hermeto.core.constants import Mode
 from hermeto.core.errors import (
@@ -21,6 +23,7 @@ from hermeto.core.models.sbom import (
     PROXY_REF_TYPE,
     Component,
     ExternalReference,
+    Sbom,
 )
 from hermeto.core.package_managers.gomod.go import (
     Go,
@@ -36,6 +39,7 @@ from hermeto.core.package_managers.gomod.main import (
     ParsedOrigin,
     ParsedPackage,
     StandardPackage,
+    _canonicalize_local_modules,
     _create_main_module_from_parsed_data,
     _create_modules_from_parsed_data,
     _create_packages_from_parsed_data,
@@ -44,6 +48,7 @@ from hermeto.core.package_managers.gomod.main import (
     _get_proxy_for_module,
     _get_repository_name,
     _parse_go_sum,
+    _parse_local_modules,
     _parse_vendor,
     _process_modules_json_stream,
     _resolve_gomod,
@@ -286,7 +291,9 @@ def test_process_modules_json_stream(
 @pytest.mark.parametrize("has_workspaces", (False, True))
 @mock.patch("hermeto.core.package_managers.gomod.main.ModuleVersionResolver")
 @mock.patch("hermeto.core.package_managers.gomod.main.get_repo_id")
+@mock.patch("hermeto.core.package_managers.gomod.main.GitRepo", autospec=True)
 def test_create_modules_from_parsed_data(
+    mock_git_repo: mock.Mock,
     mock_get_repo_id: mock.Mock,
     mock_version_resolver: mock.Mock,
     has_workspaces: bool,
@@ -1075,3 +1082,356 @@ def test_disable_telemetry(
     else:
         assert mock_run_cmd.call_count == 2
         mock_run_cmd.assert_called_with(cmd, params)
+
+
+@pytest.fixture
+def main_module_with_fork_origin() -> Module:
+    """Main module where git origin differs from go.mod path (fork scenario)."""
+    return Module(
+        name="github.com/release-engineering/retrodep/v2",
+        version="v2.0.0",
+        original_name="github.com/release-engineering/retrodep/v2",
+        real_path="git.example.invalid/hermeto-tests/scenario",
+        main=True,
+        repo_id=RepoID("git.example.invalid/hermeto-tests/scenario", "abc123"),
+    )
+
+
+class TestPurlUsesModulePath:
+    """PURL name must come from go.mod, not git origin URL."""
+
+    def test_main_module_purl(self, main_module_with_fork_origin: Module) -> None:
+        purl = main_module_with_fork_origin.purl
+        name_part = purl.split("?")[0]
+        assert name_part == "pkg:golang/github.com/release-engineering/retrodep/v2@v2.0.0"
+        assert "type=module" in purl
+        assert "vcs_url=" in purl
+
+    def test_package_purl(self, main_module_with_fork_origin: Module) -> None:
+        package = Package(relative_path="cmd/retrodep", module=main_module_with_fork_origin)
+        purl = package.purl
+        name_part = purl.split("?")[0]
+        assert (
+            name_part == "pkg:golang/github.com/release-engineering/retrodep/v2/cmd/retrodep@v2.0.0"
+        )
+        assert "type=package" in purl
+
+    def test_local_replacement_unaffected(self) -> None:
+        """Regression: local replacement PURLs must still use real_path."""
+        local_module = Module(
+            name="github.com/some-org/replaced-dep",
+            version="v1.0.0",
+            original_name="github.com/some-org/replaced-dep",
+            real_path="git.example.invalid/hermeto-tests/scenario/vendor/replaced-dep",
+            local_replace=True,
+            repo_id=RepoID("git.example.invalid/hermeto-tests/scenario", "abc123"),
+        )
+        purl = local_module.purl
+        name_part = purl.split("?")[0]
+        assert (
+            name_part
+            == "pkg:golang/git.example.invalid/hermeto-tests/scenario/vendor/replaced-dep@v1.0.0"
+        )
+        assert "some-org" not in name_part
+
+
+@pytest.mark.parametrize("main_first", [True, False])
+def test_main_module_and_local_reference_share_purls(
+    main_module_with_fork_origin: Module, main_first: bool
+) -> None:
+    main_module = main_module_with_fork_origin
+    local_reference = main_module._replace(
+        name="example.com/local-alias/v2",
+        original_name="example.com/local-alias/v2",
+        main=False,
+        local_replace=True,
+    )
+    modules = [main_module, local_reference] if main_first else [local_reference, main_module]
+    main_modules = {(main_module.real_path, main_module.version, main_module.repo_id): main_module}
+
+    canonical_modules = _canonicalize_local_modules(modules, main_modules)
+    packages = _create_packages_from_parsed_data(
+        canonical_modules,
+        [
+            ParsedPackage(
+                import_path=f"{module.original_name}/utils",
+                module=ParsedModule(path=module.original_name),
+            )
+            for module in modules
+        ],
+    )
+    sbom = Sbom(
+        components=[module.to_component() for module in canonical_modules]
+        + [package.to_component() for package in packages]
+    )
+
+    assert len(sbom.components) == 2
+    assert {component.purl for component in sbom.components} == {
+        main_module.purl,
+        Package("utils", main_module).purl,
+    }
+
+
+@pytest.mark.parametrize(
+    "include_main_module, changes",
+    [
+        pytest.param(False, {}, id="dependency-only"),
+        pytest.param(True, {"real_path": "example.com/other-module"}, id="different-path"),
+        pytest.param(True, {"version": "v2.0.1"}, id="different-version"),
+        pytest.param(
+            True,
+            {"repo_id": RepoID("https://example.com/other.git", "abc123")},
+            id="different-origin",
+        ),
+        pytest.param(
+            True,
+            {"repo_id": RepoID("git.example.invalid/hermeto-tests/scenario", "def456")},
+            id="different-revision",
+        ),
+        pytest.param(True, {"repo_id": None}, id="missing-provenance"),
+        pytest.param(True, {"local_replace": False}, id="not-local"),
+    ],
+)
+def test_unrelated_module_keeps_its_purl(
+    main_module_with_fork_origin: Module, include_main_module: bool, changes: dict[str, Any]
+) -> None:
+    main_module = main_module_with_fork_origin
+    local_reference = main_module._replace(main=False, local_replace=True)._replace(**changes)
+    main_modules = (
+        {(main_module.real_path, main_module.version, main_module.repo_id): main_module}
+        if include_main_module
+        else {}
+    )
+
+    [result] = _canonicalize_local_modules([local_reference], main_modules)
+
+    assert result.purl == local_reference.purl
+    assert Package("utils", result).purl == Package("utils", local_reference).purl
+
+
+def test_same_named_main_modules_keep_distinct_purls(rooted_tmp_path_repo: RootedPath) -> None:
+    repo = GitRepo(rooted_tmp_path_repo)
+    with repo:
+        repo.create_remote("origin", "https://example.com/repo.git")
+        for directory in ("a", "b"):
+            write_file_tree(
+                {directory: {"go.mod": "module example.com/lib\n", "lib.go": f"// {directory}\n"}},
+                rooted_tmp_path_repo.path,
+            )
+        repo.index.add(["a", "b"])
+        repo.index.commit("Add different modules with the same name")
+        resolver = ModuleVersionResolver(repo, repo.head.commit)
+
+        modules = []
+        for directory in ("a", "b"):
+            module_dir = rooted_tmp_path_repo.join_within_root(directory)
+            version = resolver.get_golang_version("example.com/lib", module_dir)
+            modules.append(
+                _create_main_module_from_parsed_data(
+                    module_dir,
+                    "example.com/repo",
+                    ParsedModule(path="example.com/lib", version=version),
+                )
+            )
+
+        assert modules[0].version == modules[1].version
+        sbom = Sbom(
+            components=[module.to_component() for module in modules]
+            + [Package("utils", module).to_component() for module in modules]
+        )
+        assert len(sbom.components) == 4
+        assert {
+            PackageURL.from_string(component.purl).subpath for component in sbom.components
+        } == {
+            "a",
+            "b",
+        }
+
+
+@pytest.mark.parametrize("reverse_order", [False, True])
+def test_workspace_references_use_the_target_source(
+    rooted_tmp_path_repo: RootedPath, reverse_order: bool
+) -> None:
+    repo = GitRepo(rooted_tmp_path_repo)
+    with repo:
+        repo.create_remote("origin", "https://example.com/repo.git")
+        names = {
+            "hello": "example.com/hello",
+            "hi/hiii": "example.com/target",
+            "hello/hi/hiii": "example.com/unrelated",
+        }
+        for directory, name in names.items():
+            module_dir = rooted_tmp_path_repo.join_within_root(directory)
+            module_dir.mkdir(parents=True, exist_ok=True)
+            module_dir.join_within_root("go.mod").write_text(f"module {name}\n")
+        resolver = ModuleVersionResolver(repo, repo.head.commit)
+        go_work = GoWork(
+            rooted_tmp_path_repo.join_within_root("go.work"),
+            {"use": [{"disk_path": f"./{directory}"} for directory in names]},
+        )
+        go = mock.Mock(
+            return_value="\n".join(
+                json.dumps({"Path": name, "Dir": str(rooted_tmp_path_repo.path / directory)})
+                for directory, name in names.items()
+            )
+        )
+        main_modules = {}
+        project_modules = []
+        for directory in reversed(names) if reverse_order else names:
+            module_dir = rooted_tmp_path_repo.join_within_root(directory)
+            parsed_main, parsed_workspace = _parse_local_modules(
+                go_work, go, {}, module_dir, resolver
+            )
+            main_module = _create_main_module_from_parsed_data(
+                module_dir, "example.com/repo", parsed_main
+            )
+            main_modules[(main_module.real_path, main_module.version, main_module.repo_id)] = (
+                main_module
+            )
+            project_modules.append(
+                [main_module]
+                + _create_modules_from_parsed_data(
+                    main_module, module_dir, parsed_workspace, frozenset(), resolver, go_work
+                )
+            )
+
+        canonical_projects = [
+            _canonicalize_local_modules(modules, main_modules) for modules in project_modules
+        ]
+        components = [module.to_component() for modules in canonical_projects for module in modules]
+        for modules in canonical_projects:
+            packages = _create_packages_from_parsed_data(
+                modules,
+                [ParsedPackage(import_path=module.original_name) for module in modules],
+            )
+            assert {module.name for module in modules} == set(names.values())
+            assert {package.name for package in packages} == set(names.values())
+            components.extend(package.to_component() for package in packages)
+
+        sbom = Sbom(components=components)
+        assert len(sbom.components) == 6
+        assert {
+            PackageURL.from_string(component.purl).subpath for component in sbom.components
+        } == set(names)
+
+
+def test_symlinked_local_reference_matches_requested_module(
+    rooted_tmp_path_repo: RootedPath,
+) -> None:
+    repo = GitRepo(rooted_tmp_path_repo)
+    with repo:
+        repo.create_remote("origin", "https://example.com/repo.git")
+        write_file_tree({"app": {}, "deps": {"lib": {}}}, rooted_tmp_path_repo.path)
+        (rooted_tmp_path_repo.path / "app/alias").symlink_to(
+            "../deps/lib", target_is_directory=True
+        )
+        importer_dir = rooted_tmp_path_repo.join_within_root("app")
+        target_dir = rooted_tmp_path_repo.join_within_root("deps/lib")
+        resolver = ModuleVersionResolver(repo, repo.head.commit)
+        importer = _create_main_module_from_parsed_data(
+            importer_dir, "example.com/repo", ParsedModule(path="example.com/app", version="v1.0.0")
+        )
+        target = _create_main_module_from_parsed_data(
+            target_dir,
+            "example.com/repo",
+            ParsedModule(
+                path="example.com/lib",
+                version=resolver.get_golang_version("example.com/lib", target_dir),
+            ),
+        )
+        [local] = _create_modules_from_parsed_data(
+            importer,
+            importer_dir,
+            [ParsedModule(path="example.com/alias", replace=ParsedModule(path="./alias"))],
+            frozenset(),
+            resolver,
+            None,
+        )
+
+        [canonical] = _canonicalize_local_modules(
+            [local], {(target.real_path, target.version, target.repo_id): target}
+        )
+        assert canonical.purl == target.purl
+        assert Package("utils", canonical).purl == Package("utils", target).purl
+        assert PackageURL.from_string(canonical.purl).subpath == "deps/lib"
+
+
+def test_local_replacement_uses_go_directory(rooted_tmp_path_repo: RootedPath) -> None:
+    repo = GitRepo(rooted_tmp_path_repo)
+    with repo:
+        repo.create_remote("origin", "https://example.com/repo.git")
+        write_file_tree({"app": {}, "dep": {}}, rooted_tmp_path_repo.path)
+        importer_dir = rooted_tmp_path_repo.join_within_root("app")
+        target_dir = rooted_tmp_path_repo.join_within_root("dep")
+        resolver = ModuleVersionResolver(repo, repo.head.commit)
+        importer = _create_main_module_from_parsed_data(
+            importer_dir, "example.com/repo", ParsedModule(path="example.com/app", version="v1.0.0")
+        )
+        target = _create_main_module_from_parsed_data(
+            target_dir,
+            "example.com/repo",
+            ParsedModule(
+                path="example.com/dep",
+                version=resolver.get_golang_version("example.com/dep", target_dir),
+            ),
+        )
+        # This replacement is declared in go.work above app, rather than in app/go.mod.
+        parsed = ParsedModule.model_validate(
+            {"Path": "example.com/dep", "Replace": {"Path": "./dep", "Dir": str(target_dir)}}
+        )
+        _validate_local_replacements([parsed], importer_dir)
+        [local] = _create_modules_from_parsed_data(
+            importer, importer_dir, [parsed], frozenset(), resolver, None
+        )
+
+        [canonical] = _canonicalize_local_modules(
+            [local], {(target.real_path, target.version, target.repo_id): target}
+        )
+        assert canonical.purl == target.purl
+        assert Package("utils", canonical).purl == Package("utils", target).purl
+
+
+@pytest.mark.parametrize("directory", ["submodule", "submodule/lib"])
+def test_local_reference_uses_submodule_provenance(
+    repo_with_submodule: git.Repo, directory: str
+) -> None:
+    repo = GitRepo(repo_with_submodule.working_dir)
+    repo.create_remote("origin", "https://example.com/parent.git")
+    submodule_repo = repo.submodule("submodule").module()
+    submodule_repo.remote().set_url("https://example.com/child.git")
+    source_dir = RootedPath(repo.working_dir)
+    target_dir = source_dir.join_within_root(directory)
+    target_dir.mkdir(exist_ok=True)
+    resolver = ModuleVersionResolver(repo, repo.head.commit)
+    importer = _create_main_module_from_parsed_data(
+        source_dir, "example.com/parent", ParsedModule(path="example.com/app", version="v1.0.0")
+    )
+    target = _create_main_module_from_parsed_data(
+        target_dir,
+        "example.com/parent",
+        ParsedModule(
+            path="example.com/lib",
+            version=resolver.get_golang_version("example.com/lib", target_dir),
+        ),
+    )
+    [local] = _create_modules_from_parsed_data(
+        importer,
+        source_dir,
+        [ParsedModule(path="example.com/lib", replace=ParsedModule(path=f"./{directory}"))],
+        frozenset(),
+        resolver,
+        None,
+    )
+
+    assert local.repo_id == RepoID(
+        "https://example.com/child.git", submodule_repo.head.commit.hexsha
+    )
+    [canonical] = _canonicalize_local_modules(
+        [local], {(target.real_path, target.version, target.repo_id): target}
+    )
+    assert canonical.purl == target.purl
+    assert Package("utils", canonical).purl == Package("utils", target).purl
+    expected_subpath = "lib" if directory.endswith("/lib") else None
+    assert PackageURL.from_string(canonical.purl).subpath == expected_subpath
+    submodule_repo.close()
+    repo.close()

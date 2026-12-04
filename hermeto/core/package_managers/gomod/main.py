@@ -86,6 +86,7 @@ class ParsedModule(_ParsedModel):
 
     path: str
     version: str | None = None
+    dir: Path | None = None
     main: bool = False
     replace: Optional["ParsedModule"] = None
     origin: ParsedOrigin | None = None
@@ -126,6 +127,7 @@ class Module(NamedTuple):
         fetched directly from VCS or only via the canonical Go proxy (proxy.golang.org).
     repo_id: optional RepoID to carry data necessary to construct vcs_url
     local_replace: a flag to mark Modules which were obtained via a replace with a local path.
+    subpath: source directory within the repository, retained when reusing a main module's PURL.
     """
 
     name: str
@@ -137,15 +139,17 @@ class Module(NamedTuple):
     proxy: list[str] | None = None
     repo_id: RepoID | None = None
     local_replace: bool = False
+    subpath: str | None = None
 
     @property
     def purl(self) -> str:
         """Get the purl for this module."""
         purl = PackageURL(
             type="golang",
-            name=self.real_path,
+            name=self.name if self.main else self.real_path,
             version=self.version,
             qualifiers={"type": "module"} | _vcs_url_if_needed(self),
+            subpath=self.subpath,
         )
         return purl.to_string()
 
@@ -205,9 +209,10 @@ class Package(NamedTuple):
         """Get the purl for this package."""
         purl = PackageURL(
             type="golang",
-            name=self.real_path,
+            name=self.name if self.module.main else self.real_path,
             version=self.module.version,
             qualifiers={"type": "package"} | _vcs_url_if_needed(self.module),
+            subpath=self.module.subpath,
         )
         return purl.to_string()
 
@@ -254,6 +259,9 @@ class StandardPackage(NamedTuple):
 
 
 ModuleID = tuple[str, str]
+
+# A local source's resolved path, module version, and optional Git provenance.
+ModuleSourceID = tuple[str, str, RepoID | None]
 
 
 def _get_module_id(module: ParsedModule) -> ModuleID:
@@ -333,11 +341,20 @@ def _create_modules_from_parsed_data(
                 log.warning("checksum not found in %s: %s@%s", missing_hash_in_file, name, version)
         else:
             # module/name v1.0.0 => ./local/path
-            resolved_replacement_path = main_module_dir.join_within_root(version_or_path)
+            # Go's Dir accounts for replacements declared in another go.mod or go.work.
+            replacement_dir = module.replace.dir if module.replace else None
+            resolved_replacement_path = main_module_dir.join_within_root(
+                replacement_dir or version_or_path
+            )
             version = version_resolver.get_golang_version(module.path, resolved_replacement_path)
-            real_path = _resolve_path_for_local_replacement(module)
+            # Use the resolved target so symlink aliases identify the same source.
+            relative_path = os.path.relpath(resolved_replacement_path, main_module_dir)
+            real_path = Path(
+                os.path.normpath(f"{main_module.real_path}/{relative_path}")
+            ).as_posix()
             local_replace = True
-            repo_id = get_repo_id(main_module_dir.path)
+            with GitRepo(resolved_replacement_path, search_parent_directories=True) as repo:
+                repo_id = get_repo_id(repo)
 
         return Module(
             name=name,
@@ -350,18 +367,22 @@ def _create_modules_from_parsed_data(
             repo_id=repo_id,
         )
 
-    def _resolve_path_for_local_replacement(module: ParsedModule) -> str:
-        """Resolve all instances of "." and ".." for a local replacement."""
-        if not module.replace:
-            # Should not happen, this function will only be called for replaced modules
-            raise RuntimeError("Can't resolve path for a module that was not replaced")
-
-        path = f"{main_module.real_path}/{module.replace.path}"
-
-        platform_specific_path = os.path.normpath(path)
-        return Path(platform_specific_path).as_posix()
-
     return [_create_module(module) for module in parsed_modules]
+
+
+def _canonicalize_local_modules(
+    modules: list[Module], main_modules: dict[ModuleSourceID, Module]
+) -> list[Module]:
+    """Reuse main-module names for local references to the same source and version."""
+    canonical_modules = []
+    for module in modules:
+        main_module = main_modules.get((module.real_path, module.version, module.repo_id))
+        if module.local_replace and main_module is not None:
+            module = module._replace(
+                name=main_module.name, real_path=main_module.name, subpath=main_module.subpath
+            )
+        canonical_modules.append(module)
+    return canonical_modules
 
 
 def _create_packages_from_parsed_data(
@@ -461,6 +482,8 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
 
     components: list[Component] = []
     annotations: list[Annotation] = []
+    main_modules = {}
+    resolved_projects = []
 
     repo_name = _get_repository_name(request.source_dir)
     try:
@@ -525,6 +548,9 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
             main_module = _create_main_module_from_parsed_data(
                 main_module_dir, repo_name, resolve_result.parsed_main_module
             )
+            main_modules[(main_module.real_path, main_module.version, main_module.repo_id)] = (
+                main_module
+            )
 
             modules = [main_module]
             modules.extend(
@@ -538,13 +564,20 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
                 )
             )
 
-            packages = _create_packages_from_parsed_data(modules, resolve_result.parsed_packages)
+            resolved_projects.append(
+                (modules, list(resolve_result.parsed_packages), bool(vendor_diffs))
+            )
+
+        # All main modules must be known so local-reference PURLs do not depend on request order.
+        for modules, parsed_packages, vendor_changed in resolved_projects:
+            modules = _canonicalize_local_modules(modules, main_modules)
+            packages = _create_packages_from_parsed_data(modules, parsed_packages)
 
             module_components = [module.to_component() for module in modules]
             package_components = [package.to_component() for package in packages]
             subpath_components = module_components + package_components
 
-            if vendor_diffs:
+            if vendor_changed:
                 _update_sbom_annotations(subpath_components, annotations)
 
             components.extend(subpath_components)
@@ -587,17 +620,17 @@ def _create_main_module_from_parsed_data(
     main_module_dir: RootedPath, repo_name: str | None, parsed_main_module: ParsedModule
 ) -> Module:
     resolved_subpath = main_module_dir.subpath_from_root
+    subpath = resolved_subpath.as_posix()
 
     if repo_name is None:
         # PERMISSIVE mode without git repo - use the module path as resolved_path
         resolved_path = parsed_main_module.path
         repo_id = None
-    elif str(resolved_subpath) == ".":
-        resolved_path = repo_name
-        repo_id = get_repo_id(main_module_dir)
     else:
-        resolved_path = f"{repo_name}/{resolved_subpath}"
-        repo_id = get_repo_id(main_module_dir)
+        resolved_path = (Path(repo_name) / resolved_subpath).as_posix()
+        with GitRepo(main_module_dir, search_parent_directories=True) as repo:
+            repo_id = get_repo_id(repo)
+            subpath = main_module_dir.relative_to(repo.working_dir).as_posix()
 
     if not parsed_main_module.version:
         # Should not happen, since the version is always resolved from the Git repo
@@ -610,6 +643,7 @@ def _create_main_module_from_parsed_data(
         real_path=resolved_path,
         main=True,
         repo_id=repo_id,
+        subpath=subpath if subpath != "." else None,
     )
 
 
@@ -917,7 +951,7 @@ def _process_modules_json_stream(
 def _parse_workspace_module(go_work: GoWork, module: ModuleDict) -> ParsedModule:
     """Create a ParsedModule from a listed workspace.
 
-    The replacement info returned will always be relative to the go.work file path.
+    The replacement path is relative to go.work; its directory identifies the actual source.
     """
     # there's only ever going to be a single match
     for wp in go_work.workspace_paths:
@@ -929,7 +963,7 @@ def _parse_workspace_module(go_work: GoWork, module: ModuleDict) -> ParsedModule
 
     return ParsedModule(
         path=module["Path"],
-        replace=ParsedModule(path=f"./{wp.relative_to(go_work.path.parent)}"),
+        replace=ParsedModule(path=f"./{wp.relative_to(go_work.path.parent)}", dir=wp),
     )
 
 
@@ -1369,7 +1403,7 @@ def _validate_local_replacements(modules: Iterable[ParsedModule], app_path: Root
     """Check that local replacements point to paths within app_path."""
     for module in modules:
         if module.replace and module.replace.path.startswith("."):
-            app_path.join_within_root(module.replace.path)
+            app_path.join_within_root(module.replace.dir or module.replace.path)
 
 
 def _parse_vendor(context_dir: RootedPath) -> Iterable[ParsedModule]:
