@@ -2,7 +2,7 @@
 import json
 from collections import UserDict
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound
 
@@ -16,7 +16,7 @@ class PackageJson(UserDict):
         super().__init__(data)
 
     @classmethod
-    def from_file(cls, path: Path) -> "PackageJson":
+    def from_file(cls, path: Path) -> Self:
         """Create a PackageJson object from a package.json file."""
         if not path.exists():
             raise LockfileNotFound(
@@ -37,7 +37,7 @@ class PackageJson(UserDict):
         return cls(path, data)
 
     @classmethod
-    def from_dir(cls, path: Path) -> "PackageJson":
+    def from_dir(cls, path: Path) -> Self:
         """Create a PackageJson object from a directory containing a package.json file."""
         return cls.from_file(path.joinpath("package.json"))
 

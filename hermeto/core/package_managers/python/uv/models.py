@@ -2,7 +2,7 @@
 from collections.abc import Mapping
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Literal, get_args
+from typing import Any, Literal, Self, assert_never, get_args
 from urllib.parse import ParseResult, parse_qs, unquote, urlparse
 
 import pydantic
@@ -10,7 +10,6 @@ import pypi_simple
 import tomlkit
 from packageurl import PackageURL
 from tomlkit.exceptions import ParseError
-from typing_extensions import assert_never
 
 from hermeto.core.checksum import ChecksumInfo
 from hermeto.core.errors import (
@@ -56,7 +55,7 @@ class PackageSourceRegistry(pydantic.BaseModel, frozen=True):
     location: str
 
     @pydantic.model_validator(mode="after")
-    def _records_valid_index(self) -> "PackageSourceRegistry":
+    def _records_valid_index(self) -> Self:
         """Reject a registry source with an empty index.
 
         uv always records the index a registry package was resolved from (a URL,
@@ -314,7 +313,7 @@ class ArtifactSdist(PackageArtifact, frozen=False):
     """
 
     @pydantic.model_validator(mode="after")
-    def _require_any_identity(self) -> "ArtifactSdist":
+    def _require_any_identity(self) -> Self:
         """Reject an sdist that records no ``url``, ``path`` or ``hash``.
 
         A registry sdist records ``url`` or ``path``, and carries a hash only if
@@ -338,7 +337,7 @@ class ArtifactWheel(PackageArtifact, frozen=False):
     filename: str | None = None
 
     @pydantic.model_validator(mode="after")
-    def _require_one_location(self) -> "ArtifactWheel":
+    def _require_one_location(self) -> Self:
         """Reject a wheel that does not record exactly one of url, path or filename.
 
         Stricter than uv, which reads the three in the order url, path, filename
@@ -604,7 +603,7 @@ class UvLock(pydantic.BaseModel, extra="ignore", populate_by_name=True):
         return version
 
     @classmethod
-    def from_toml(cls, doc: tomlkit.TOMLDocument, lockfile_path: Path) -> "UvLock":
+    def from_toml(cls, doc: tomlkit.TOMLDocument, lockfile_path: Path) -> Self:
         """Validate an already-loaded uv.lock document.
 
         :raises InvalidLockfileFormat: if the document does not match the
@@ -621,7 +620,7 @@ class UvLock(pydantic.BaseModel, extra="ignore", populate_by_name=True):
             ) from e
 
     @classmethod
-    def from_file(cls, directory: RootedPath) -> "UvLock":
+    def from_file(cls, directory: RootedPath) -> Self:
         """Find, load, parse and validate a uv.lock file from a directory.
 
         :raises InvalidLockfileFormat: if the file is not valid TOML, or does not

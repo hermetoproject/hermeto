@@ -8,7 +8,7 @@ import tempfile
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import jsonschema
 import pydantic
@@ -62,7 +62,7 @@ class SyntheticRepoConfig(pydantic.BaseModel):
     submodules: list[SyntheticSubmoduleConfig] = pydantic.Field(default_factory=list)
 
     @classmethod
-    def from_scenario(cls, scenario_dir: Path) -> "SyntheticRepoConfig":
+    def from_scenario(cls, scenario_dir: Path) -> Self:
         """Load repository settings from the scenario's optional repo.yaml."""
         config_path = scenario_dir / "repo.yaml"
         try:
@@ -252,7 +252,7 @@ class ContainerImage:
         """Initialize ContainerImage object with associated repository."""
         self.repository = repository
 
-    def __enter__(self) -> "ContainerImage":
+    def __enter__(self) -> Self:
         return self
 
     def pull_image(self) -> None:

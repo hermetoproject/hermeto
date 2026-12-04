@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import hashlib
 import ssl
 from configparser import ConfigParser
 from pathlib import Path
@@ -361,6 +362,37 @@ def test_generate_sbom_components(
 
 def test_verify_downloaded_unsupported_hash_alg() -> None:
     metadata = {Path("foo"): {"checksum": "noalg:unmatchedchecksum", "size": None}}
+    with pytest.raises(ChecksumVerificationFailed):
+        _verify_downloaded(metadata)
+
+
+@pytest.mark.parametrize(
+    "algorithm",
+    [
+        pytest.param("sha256", id="sha256"),
+        pytest.param("md5", id="md5"),
+    ],
+)
+def test_verify_downloaded_checksum_match(tmp_path: Path, algorithm: str) -> None:
+    rpm_file = tmp_path / RPM_FILE
+    content = b"rpm-payload"
+    rpm_file.write_bytes(content)
+    expected = hashlib.new(algorithm, content, usedforsecurity=False).hexdigest()
+    metadata = {rpm_file: {"checksum": f"{algorithm}:{expected}", "size": len(content)}}
+
+    with mock.patch(
+        f"hermeto.core.package_managers.rpm.main.hashlib.{algorithm}",
+        wraps=getattr(hashlib, algorithm),
+    ) as mock_hash:
+        _verify_downloaded(metadata)
+        mock_hash.assert_called_once_with(usedforsecurity=False)
+
+
+def test_verify_downloaded_checksum_mismatch(tmp_path: Path) -> None:
+    rpm_file = tmp_path / RPM_FILE
+    rpm_file.write_bytes(b"rpm-payload")
+    metadata = {rpm_file: {"checksum": f"sha256:{'0' * 64}", "size": None}}
+
     with pytest.raises(ChecksumVerificationFailed):
         _verify_downloaded(metadata)
 

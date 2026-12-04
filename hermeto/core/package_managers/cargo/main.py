@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import logging
-import os
 import subprocess
-from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import chdir
 from pathlib import Path
 from typing import ClassVar, NamedTuple
 
@@ -186,7 +184,7 @@ def _run_cmd_watching_out_for_lock_mismatch(
         ):
             if mode == Mode.PERMISSIVE:
                 log.warning(warn_about_imminent_update_to_cargo_lock)
-                with _temporary_cwd(package_dir):
+                with chdir(package_dir):
                     # Extract env from params if present to pass to cargo generate-lockfile
                     update_cmd_params = {"env": params.get("env", {})}
                     run_cmd(cmd=update_cargo_lock_cmd, params=update_cmd_params)
@@ -223,13 +221,3 @@ def _update_permissive_mode_annotation(
             text=text,
         )
     )
-
-
-@contextmanager
-def _temporary_cwd(path_to_new_cwd: Path) -> Generator[None, None, None]:
-    oldcwd = os.getcwd()
-    os.chdir(path_to_new_cwd)
-    try:
-        yield
-    finally:
-        os.chdir(oldcwd)

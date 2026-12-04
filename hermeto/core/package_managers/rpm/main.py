@@ -7,9 +7,10 @@ import shlex
 import ssl
 from configparser import ConfigParser
 from dataclasses import dataclass
+from functools import partial
 from os import PathLike
 from pathlib import Path
-from typing import Any, no_type_check
+from typing import Any, NoReturn, Self, no_type_check
 
 import yaml
 from packageurl import PackageURL
@@ -37,9 +38,6 @@ log = logging.getLogger(__name__)
 DEFAULT_LOCKFILE_NAME = "rpms.lock.yaml"
 DEFAULT_PACKAGE_DIR = "deps/rpm"
 
-# during the computing of file checksum read chunk of size 1 MB
-READ_CHUNK = 1048576
-
 
 @dataclass
 class Package:
@@ -58,7 +56,7 @@ class Package:
     modularity_label: str | None = None
 
     @classmethod
-    def from_filepath(cls, rpm_filepath: Path, rpm_download_metadata: dict[str, Any]) -> "Package":
+    def from_filepath(cls, rpm_filepath: Path, rpm_download_metadata: dict[str, Any]) -> Self:
         """Instantiate a package dataclass instance from a download RPM file path."""
         kwargs: dict[str, str | None] = {}
         kwargs.update(cls._query_rpm_fields(rpm_filepath))
@@ -377,7 +375,7 @@ def _verify_downloaded(metadata: dict[Path, Any]) -> None:
     of downloaded packages and sources."""
     log.debug("Verification of downloaded files has started.")
 
-    def raise_exception(filename: Path, message: str) -> None:
+    def raise_exception(filename: Path, message: str) -> NoReturn:
         raise ChecksumVerificationFailed(
             filename=filename,
             solution=(
@@ -400,16 +398,16 @@ def _verify_downloaded(metadata: dict[Path, Any]) -> None:
         if file_metadata["checksum"] is not None:
             alg, digest = file_metadata["checksum"].split(":", 1)
             method = getattr(hashlib, alg.lower(), None)
-            if method is not None:
-                h = method(usedforsecurity=False)
-            else:
+            if not callable(method):
                 raise_exception(
                     file_path, f"Unsupported hashing algorithm '{alg}' for '{file_path}'"
                 )
+            # Pass a callable with usedforsecurity=False so FIPS-restricted algorithms
+            # (e.g. md5/sha1) remain usable for integrity verification.
+            digest_fn = partial(method, usedforsecurity=False)
             with open(file_path, "rb") as f:
-                for chunk in iter(lambda: f.read(READ_CHUNK), b""):
-                    h.update(chunk)
-            if digest != h.hexdigest():
+                actual_digest = hashlib.file_digest(f, digest_fn).hexdigest()
+            if digest != actual_digest:
                 raise_exception(file_path, f"Unmatched checksum of '{file_path}' != '{digest}'")
 
 

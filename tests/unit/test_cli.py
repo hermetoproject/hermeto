@@ -7,7 +7,7 @@ import os
 import re
 import tempfile
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import chdir, contextmanager
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
@@ -41,12 +41,8 @@ SPDX_EPOCH_STRFTIME = datetime.datetime.fromtimestamp(0).strftime("%Y-%m-%dT%H:%
 @pytest.fixture
 def tmp_cwd(tmp_path: Path) -> Iterator[Path]:
     """Temporarily change working directory to a pytest tmpdir."""
-    cwd = Path.cwd()
-    os.chdir(tmp_path)
-    try:
+    with chdir(tmp_path):
         yield tmp_path
-    finally:
-        os.chdir(cwd)
 
 
 @contextmanager

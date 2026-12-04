@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from functools import cached_property
 from pathlib import Path
 from string import Template
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal, Self, Union
 from urllib.parse import urljoin, urlparse
 
 from packageurl import PackageURL
@@ -47,7 +47,7 @@ class AbstractAuth(BaseModel, ABC):
         """Return the authentication headers."""
 
     @model_validator(mode="after")
-    def validate_headers(self) -> "AbstractAuth":
+    def validate_headers(self) -> Self:
         """Validate that the headers are not empty."""
         if not self.to_headers():
             raise ValueError("Headers cannot be empty")
@@ -121,7 +121,7 @@ class LockfileArtifactAuth(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     @model_validator(mode="after")
-    def _check_mutually_exclusive(self) -> "LockfileArtifactAuth":
+    def _check_mutually_exclusive(self) -> Self:
         # reject when both are set or both are unset; exactly one must be present
         if (self.basic is None) == (self.bearer is None):
             raise ValueError("Exactly one of the auth types must be set")
@@ -189,7 +189,7 @@ class LockfileArtifactBase(BaseModel, ABC):
         return ChecksumInfo(algorithm, digest)
 
     @model_validator(mode="after")
-    def set_filename(self, info: ValidationInfo) -> "LockfileArtifactBase":
+    def set_filename(self, info: ValidationInfo) -> Self:
         """Set the target path if not provided and resolve it into an absolute path."""
         self.filename = self.resolve_filename()
 
@@ -380,7 +380,7 @@ class GenericLockfileV1(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     @model_validator(mode="after")
-    def no_artifact_conflicts(self) -> "GenericLockfileV1":
+    def no_artifact_conflicts(self) -> Self:
         """Validate that all artifacts have unique filenames and download_urls."""
         _validate_no_artifact_conflicts(self.artifacts)
         return self
@@ -394,7 +394,7 @@ class GenericLockfileV2(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     @model_validator(mode="after")
-    def no_artifact_conflicts(self) -> "GenericLockfileV2":
+    def no_artifact_conflicts(self) -> Self:
         """Validate that all artifacts have unique filenames and download_urls."""
         _validate_no_artifact_conflicts(self.artifacts)
         return self

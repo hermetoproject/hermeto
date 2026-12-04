@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import os
 from pathlib import Path
-from typing import IO, Any, TypeVar
+from typing import IO, Any, Self
 
 from pydantic_core import CoreSchema, core_schema
 
 from hermeto.core.errors import PathOutsideRoot
 from hermeto.core.type_aliases import StrPath
-
-RootedPathT = TypeVar("RootedPathT", bound="RootedPath")
 
 
 class RootedPath(os.PathLike[str]):
@@ -90,7 +88,7 @@ class RootedPath(os.PathLike[str]):
     def __hash__(self) -> int:
         return hash((self._path, self._root))
 
-    def __truediv__(self: RootedPathT, other: StrPath) -> RootedPathT:
+    def __truediv__(self, other: StrPath) -> Self:
         return self.join_within_root(other)
 
     # Path operations delegated directly to the inner path. Only operations
@@ -174,7 +172,7 @@ class RootedPath(os.PathLike[str]):
         """Remove this file or symbolic link."""
         self._path.unlink(missing_ok=missing_ok)
 
-    def re_root(self: RootedPathT, *other: StrPath) -> RootedPathT:
+    def re_root(self, *other: StrPath) -> Self:
         """Safely join other path components and make the result the new root.
 
         >>> rooted_path = RootedPath("/some/directory")
@@ -195,7 +193,7 @@ class RootedPath(os.PathLike[str]):
         cls = type(self)
         return cls(subpath)
 
-    def join_within_root(self: RootedPathT, *other: StrPath) -> RootedPathT:
+    def join_within_root(self, *other: StrPath) -> Self:
         """Safely join other path components but remember the original root.
 
         >>> rooted_path = RootedPath("/some/directory")
