@@ -55,3 +55,17 @@
 /tests/integration/pnpm/                        @derasdf @tnevrlka @ajko-denai
 /docs/pnpm.md                                   @derasdf @tnevrlka @ajko-denai
 /docs/design/pnpm.md                            @derasdf @tnevrlka @ajko-denai
+
+# yarn
+/hermeto/core/package_managers/javascript/yarn/          @tnevrlka @ajko-denai
+/hermeto/core/package_managers/javascript/yarn_classic/  @tnevrlka @ajko-denai
+/hermeto/core/package_managers/javascript/metayarn.py    @tnevrlka @ajko-denai
+/tests/unit/package_managers/javascript/yarn/            @tnevrlka @ajko-denai
+/tests/unit/package_managers/javascript/yarn_classic/    @tnevrlka @ajko-denai
+/tests/unit/package_managers/javascript/test_metayarn.py @tnevrlka @ajko-denai
+/tests/integration/yarn/                                 @tnevrlka @ajko-denai
+/tests/integration/yarn_classic/                         @tnevrlka @ajko-denai
+/docs/yarn.md                                            @tnevrlka @ajko-denai
+/docs/yarn_classic.md                                    @tnevrlka @ajko-denai
+/docs/design/yarn-v1.md                                  @tnevrlka @ajko-denai
+/docs/design/yarnberry.md                                @tnevrlka @ajko-denai
