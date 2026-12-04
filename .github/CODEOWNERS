@@ -1,1 +1,7 @@
 # https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# gomod
+/hermeto/core/package_managers/gomod/   @eskultety @filipovskyj02 @ajko-denai
+/tests/unit/package_managers/gomod/     @eskultety @filipovskyj02 @ajko-denai
+/tests/integration/gomod/               @eskultety @filipovskyj02 @ajko-denai
+/docs/gomod.md                          @eskultety @filipovskyj02 @ajko-denai
