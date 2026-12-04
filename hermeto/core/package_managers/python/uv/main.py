@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Any, Callable, Iterable, NamedTuple, cast
+from typing import Any, Callable, Iterable, NamedTuple, assert_never, cast
 from urllib.parse import quote
 
 import aiohttp
@@ -14,7 +14,6 @@ import requests
 import tomlkit
 from packageurl import PackageURL
 from tomlkit.items import Array, InlineTable
-from typing_extensions import assert_never
 
 from hermeto.core.checksum import must_match_any_checksum
 from hermeto.core.config import get_config
