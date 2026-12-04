@@ -48,3 +48,10 @@
 /tests/unit/package_managers/javascript/npm/    @derasdf @tnevrlka @ajko-denai
 /tests/integration/npm/                         @derasdf @tnevrlka @ajko-denai
 /docs/npm.md                                    @derasdf @tnevrlka @ajko-denai
+
+# pnpm
+/hermeto/core/package_managers/javascript/pnpm/ @derasdf @tnevrlka @ajko-denai
+/tests/unit/package_managers/javascript/pnpm/   @derasdf @tnevrlka @ajko-denai
+/tests/integration/pnpm/                        @derasdf @tnevrlka @ajko-denai
+/docs/pnpm.md                                   @derasdf @tnevrlka @ajko-denai
+/docs/design/pnpm.md                            @derasdf @tnevrlka @ajko-denai
