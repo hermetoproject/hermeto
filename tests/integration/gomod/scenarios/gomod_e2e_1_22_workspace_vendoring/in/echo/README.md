@@ -59,7 +59,7 @@ Lower is better!
 
 The benchmarks above were run on an Intel(R) Core(TM) i7-6820HQ CPU @ 2.70GHz
 
-## [Guide](https://echo.labstack.com/guide)
+## [Guide](https://echo.labstack.com/docs)
 
 ### Installation
 
