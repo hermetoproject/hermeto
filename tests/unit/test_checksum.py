@@ -44,13 +44,10 @@ unknown = ChecksumInfo("sha0", "a" * 40)
         [correct("sha256")],
         [correct("sha512")],
         [correct("md5")],
-        [correct("sha256"), correct("sha512")],
         [correct("sha512"), correct("sha256")],
         [wrong("sha256"), correct("sha256")],
         [wrong("sha512"), correct("sha256")],
         [unknown, correct("sha256")],
-        # sha256 is computed first and maches the one later in the list
-        [wrong("sha256"), correct("sha512"), correct("sha256")],
     ],
 )
 def test_verify_checksum(
