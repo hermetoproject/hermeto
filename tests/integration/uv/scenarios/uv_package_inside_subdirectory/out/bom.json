@@ -11,7 +11,7 @@
         "pkg:pypi/nested-example@0.1.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/nested-example.git%40ab3ddbf20f05ec98636c84c996934935541fc63e#libs/example",
         "pkg:pypi/uv-package-inside-subdirectory@0.1.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%4070fb8e0b0117c38df323da3a84d707775498f0c2"
       ],
-      "text": "hermeto:backend:experimental:x-uv",
+      "text": "hermeto:backend:uv",
       "timestamp": "2025-01-01T00:00:00Z"
     }
   ],

@@ -110,11 +110,11 @@ PackageManagerType = Literal[
     "pip",
     "pnpm",
     "rpm",
+    "uv",
     "yarn",
     # Add experimental package managers (or package managers whose implementation is in progress)
     # here with an x- prefix (e.g. "x-foo"):
     "x-maven",
-    "x-uv",
 ]
 
 
@@ -447,7 +447,7 @@ class RpmPackageInput(_PackageInputBase):
 class UvPackageInput(_PackageInputBase):
     """Accepted input for a uv package."""
 
-    type: Literal["x-uv"]
+    type: Literal["uv"]
     binary: PythonBinaryFilters | None = None
 
 

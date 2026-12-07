@@ -15,7 +15,7 @@
         "pkg:pypi/typing-extensions@4.16.0",
         "pkg:pypi/uv-binary-filter@0.1.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%403218041a00224d7f00d38c1ffaf42d45699cbf54"
       ],
-      "text": "hermeto:backend:experimental:x-uv",
+      "text": "hermeto:backend:uv",
       "timestamp": "2025-01-01T00:00:00Z"
     }
   ],

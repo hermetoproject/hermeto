@@ -14,7 +14,7 @@ SCENARIOS_DIR = Path(__file__).parent / "scenarios"
     [
         pytest.param(
             utils.TestParameters(
-                packages=({"path": ".", "type": "x-uv"},),
+                packages=({"path": ".", "type": "uv"},),
             ),
             id="uv_sdist_only_sources",
         ),
@@ -41,7 +41,7 @@ def test_uv_packages(
         # `uv sync` installed everything from the prefetched artifacts alone.
         pytest.param(
             utils.TestParameters(
-                packages=({"path": ".", "type": "x-uv"},),
+                packages=({"path": ".", "type": "uv"},),
                 # pip's code downloads requirements-build.txt for uv and would apply pip's proxy
                 # settings to these uv build dependencies, so run without them.
                 unset_hermeto_env={
@@ -93,7 +93,7 @@ def test_e2e_uv_binary_filter(
         packages=(
             {
                 "path": ".",
-                "type": "x-uv",
+                "type": "uv",
                 "binary": {"os": "linux", "arch": ":all:", "py_version": 312},
             },
         ),
@@ -146,7 +146,7 @@ def test_e2e_uv_binary_filter(
     [
         pytest.param(
             utils.TestParameters(
-                packages=({"path": ".", "type": "x-uv"},),
+                packages=({"path": ".", "type": "uv"},),
                 unset_hermeto_env={
                     f"{APP_NAME.upper()}_PIP__PROXY_URL",
                     f"{APP_NAME.upper()}_PIP__PROXY_LOGIN",
