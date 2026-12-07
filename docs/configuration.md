@@ -96,11 +96,11 @@ Applies to all package managers.
 
 ### Proxy settings
 
-Applies to `bundler`, `cargo`, `gomod`, `npm`, `pnpm`, and `yarn` when pulling
-dependencies through an artifact repository manager (e.g. Sonatype Nexus or
-JFrog Artifactory). The primary use of `proxy_login` and `proxy_password` is
-to authenticate with such a registry. Set `proxy_url` to its base URL. Do not
-embed credentials in the URL.
+Applies to `bundler`, `cargo`, `gomod`, `npm`, `pnpm`, `uv` and `yarn` when
+pulling dependencies through an artifact repository manager (e.g. Sonatype
+Nexus or JFrog Artifactory). The primary use of `proxy_login` and
+`proxy_password` is to authenticate with such a registry. Set `proxy_url` to
+its base URL. Do not embed credentials in the URL.
 
 | Key | Default | Description |
 | --- | --- | --- |

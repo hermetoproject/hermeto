@@ -39,7 +39,7 @@ the `artifacts.lock.yaml` file yourself.
 - **Go**: gomod
 - **Java**: maven (experimental)
 - **JavaScript**: npm, pnpm, yarn (classic and berry)
-- **Python**: pip
+- **Python**: pip, uv
 - **Ruby**: bundler
 - **Rust**: cargo
 - **Other**: rpm, generic
