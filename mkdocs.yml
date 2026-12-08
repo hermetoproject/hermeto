@@ -46,6 +46,7 @@ nav:
       - pip: pip.md
       - pnpm: pnpm.md
       - rpm: rpm.md
+      - uv: uv.md
       - yarn classic: yarn_classic.md
       - yarn berry: yarn.md
 
