@@ -609,6 +609,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Specifying packages to process">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#selecting-workspaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Selecting workspaces
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -919,6 +936,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Specifying packages to process">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#selecting-workspaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Selecting workspaces
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1075,6 +1109,7 @@
 <p>See also the <a href="https://docs.npmjs.com">npm docs</a></p>
 <ul>
 <li><a href="#specifying-packages-to-process">Specifying packages to process</a></li>
+<li><a href="#selecting-workspaces">Selecting workspaces</a></li>
 <li><a href="#project-files">Project files</a></li>
 <li><a href="#dependencies">Dependencies</a></li>
 <li><a href="#using-fetched-dependencies">Using fetched dependencies</a></li>
@@ -1112,6 +1147,30 @@ or higher)! Package-lock.json v1 is not supported in Hermeto.</p>
 <span class="p">}</span>
 </code></pre></div>
 <p>or more simply by just invoking <code>hermeto fetch-deps npm</code>.</p>
+<h3 id="selecting-workspaces">Selecting workspaces<a class="headerlink" href="#selecting-workspaces" title="Permanent link">&para;</a></h3>
+<p>For a project using npm workspaces, the optional <code>workspaces</code> field limits the
+downloaded dependencies and SBOM components to the selected workspaces, the root
+project's dependencies, and their transitive dependencies:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"path"</span><span class="p">:</span><span class="w"> </span><span class="s2">"."</span><span class="p">,</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"npm"</span><span class="p">,</span><span class="w"> </span><span class="nt">"workspaces"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"client"</span><span class="p">,</span><span class="w"> </span><span class="s2">"common"</span><span class="p">]}</span>
+</code></pre></div>
+<p>Entries must be <strong>workspace directory paths relative to <code>path</code></strong>, as recorded in
+the lockfile, not package names. For example, use <code>packages/client</code> rather than
+<code>@example/client</code>. Unknown paths and an empty list are rejected. Omit the field
+or set it to <code>null</code> to preserve the default behavior of including all packages.</p>
+<p>Workspace dependencies are read from the lockfile, including dependencies on
+other workspaces. A workspace reached through another workspace's dependencies
+is retained even if it was not explicitly selected, and its manifest is updated
+by <code>inject-files</code> as well.</p>
+<p>After fetching dependencies and running <code>inject-files</code>, install using the same
+workspace selection and include the root project:</p>
+<div class="highlight"><pre><span></span><code>npm<span class="w"> </span>ci<span class="w"> </span>-w<span class="w"> </span>client<span class="w"> </span>-w<span class="w"> </span>common<span class="w"> </span>--include-workspace-root<span class="w"> </span>--offline
+npm<span class="w"> </span>run<span class="w"> </span>build
+</code></pre></div>
+<p>The <code>--include-workspace-root</code> flag ensures that root dependencies, including
+build tools in <code>devDependencies</code>, are installed. Hermeto retains the full
+lockfile, but only rewrites and downloads the selected dependency closure.
+Consequently, an unscoped <code>npm ci</code> can attempt to fetch excluded packages and
+fail offline. Without a workspace filter, an unscoped install remains supported.</p>
 <h2 id="project-files">Project files<a class="headerlink" href="#project-files" title="Permanent link">&para;</a></h2>
 <p>Hermeto downloads dependencies explicitly declared in project files -
 package.json and package-lock.json. The npm CLI manages the package-lock.json
