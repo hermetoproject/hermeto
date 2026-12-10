@@ -16,6 +16,7 @@ from typing import Any, Literal, NamedTuple, NoReturn, Optional, Self
 
 import git
 import semver
+from git.exc import GitCommandError
 from packageurl import PackageURL
 
 from hermeto import APP_NAME
@@ -1072,7 +1073,10 @@ class ModuleVersionResolver:
             repo.remote().fetch(
                 refspec="+refs/tags/*:refs/tags/*", force=True, no_recurse_submodules=True
             )
-        except GitError as ex:
+        # GitRepo converts GitCommandError to GitError in GitCommandWrapper.execute().
+        # Remote.fetch() passes as_process=True, so execute() returns while git is still
+        # running and GitPython raises GitCommandError later in proc.wait().
+        except (GitError, GitCommandError) as ex:
             raise FetchError(
                 f"Failed to fetch the tags on the Git repository ({type(ex).__name__}) "
                 f"for {repo.working_tree_dir}: "

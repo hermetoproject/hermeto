@@ -1049,6 +1049,17 @@ def test_fetch_tags_fail(repo_remote_with_tag: tuple[RootedPath, RootedPath]) ->
         ModuleVersionResolver.from_repo_path(remote_repo_path)
 
 
+def test_fetch_tags_fail_unreachable_remote(
+    repo_remote_with_tag: tuple[RootedPath, RootedPath], rooted_tmp_path: RootedPath
+) -> None:
+    _, local_repo_path = repo_remote_with_tag
+    missing_remote_path = rooted_tmp_path.join_within_root("missing")
+    git.Repo(local_repo_path).remote().set_url(str(missing_remote_path))
+
+    with pytest.raises(FetchError):
+        ModuleVersionResolver.from_repo_path(local_repo_path)
+
+
 @pytest.mark.parametrize(
     "GOTELEMETRY, telemetry_disable",
     [
