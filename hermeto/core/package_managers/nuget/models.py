@@ -9,3 +9,11 @@ class NuGetPackage:
     name: str
     version: str
     content_hash: str
+
+
+@dataclass(frozen=True)
+class PackageSource:
+    """A place NuGet packages can be fetched from."""
+
+    name: str
+    location: str
