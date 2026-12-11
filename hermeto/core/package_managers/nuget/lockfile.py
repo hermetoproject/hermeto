@@ -78,6 +78,10 @@ class Lockfile:
         packages = set()
         for framework_packages in dependencies.values():
             for package_name, package_data in framework_packages.items():
+                # Project entries are other projects in the repository, not packages to download
+                if package_data.get("type") == "Project":
+                    continue
+
                 try:
                     version, content_hash = package_data["resolved"], package_data["contentHash"]
                 except KeyError as e:

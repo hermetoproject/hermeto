@@ -72,6 +72,25 @@ def test_resolve_packages_across_target_frameworks(rooted_tmp_path: RootedPath) 
     }
 
 
+def test_resolve_packages_skips_projects(rooted_tmp_path: RootedPath) -> None:
+    lockfile = Lockfile(
+        rooted_tmp_path,
+        {
+            "version": 1,
+            "dependencies": {
+                "net8.0": {
+                    "Package": {"type": "Direct", "resolved": "1.0.0", "contentHash": "hash"},
+                    "OtherProject": {"type": "Project"},
+                },
+            },
+        },
+    )
+
+    packages = lockfile.resolve_packages()
+
+    assert packages == {NuGetPackage("Package", "1.0.0", "hash")}
+
+
 @pytest.mark.parametrize(
     "data",
     [
