@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import json
 import os
 import textwrap
 from collections.abc import Iterator
@@ -10,6 +11,7 @@ import git
 import pytest
 
 from hermeto.core.errors import (
+    PackageRejected,
     UnexpectedFormat,
 )
 from hermeto.core.models.input import Request
@@ -26,7 +28,6 @@ from hermeto.core.package_managers.gomod.go import (
 from hermeto.core.package_managers.gomod.local import LocalModuleResolver, ResolvedLocalModule
 from hermeto.core.package_managers.gomod.main import (
     Module,
-    ModuleDict,
     ModuleID,
     Package,
     ParsedModule,
@@ -40,8 +41,8 @@ from hermeto.core.package_managers.gomod.main import (
     _get_local_module_dir,
     _get_proxy_for_module,
     _parse_go_sum,
+    _parse_main_modules,
     _parse_vendor,
-    _process_modules_json_stream,
     _resolve_gomod,
     _validate_local_modules,
     _vendor_change_list,
@@ -202,16 +203,13 @@ def test_parse_broken_go_sum(rooted_tmp_path: RootedPath, caplog: pytest.LogCapt
                 }
                 """
             ),
-            (
-                {
-                    "Path": "github.com/my-org/simple-project",
-                    "Main": True,
-                    "Dir": "/home/my-projects/simple-project",
-                    "GoMod": "/home/my-projects/simple-project/go.mod",
-                    "GoVersion": "1.19",
-                },
-                [],
-            ),
+            [
+                ParsedModule(
+                    path="github.com/my-org/simple-project",
+                    main=True,
+                    dir="/home/my-projects/simple-project",
+                ),
+            ],
             id="no_workspaces",
         ),
         pytest.param(
@@ -239,42 +237,49 @@ def test_parse_broken_go_sum(rooted_tmp_path: RootedPath, caplog: pytest.LogCapt
                 }
                 """
             ),
-            (
-                {
-                    "Path": "github.com/my-org/project-with-workspaces",
-                    "Main": True,
-                    "Dir": "/home/my-projects/project-with-workspaces",
-                    "GoMod": "/home/my-projects/project-with-workspaces/go.mod",
-                    "GoVersion": "1.19",
-                },
-                [
-                    {
-                        "Path": "github.com/my-org/work",
-                        "Main": True,
-                        "Dir": "/home/my-projects/project-with-workspaces/work",
-                        "GoMod": "/home/my-projects/project-with-workspaces/work/go.mod",
-                    },
-                    {
-                        "Path": "github.com/my-org/space",
-                        "Main": True,
-                        "Dir": "/home/my-projects/project-with-workspaces/space",
-                        "GoMod": "/home/my-projects/project-with-workspaces/space/go.mod",
-                    },
-                ],
-            ),
+            [
+                ParsedModule(
+                    path="github.com/my-org/project-with-workspaces",
+                    main=True,
+                    dir="/home/my-projects/project-with-workspaces",
+                ),
+                ParsedModule(
+                    path="github.com/my-org/work",
+                    main=True,
+                    dir="/home/my-projects/project-with-workspaces/work",
+                ),
+                ParsedModule(
+                    path="github.com/my-org/space",
+                    main=True,
+                    dir="/home/my-projects/project-with-workspaces/space",
+                ),
+            ],
             id="with_workspaces",
         ),
     ),
 )
-def test_process_modules_json_stream(
-    project_path: str,
-    stream: str,
-    expected_modules: tuple[ModuleDict, list[ModuleDict]],
+def test_parse_main_modules(
+    project_path: str, stream: str, expected_modules: list[ParsedModule]
 ) -> None:
-    app_dir = RootedPath(project_path)
-    result = _process_modules_json_stream(app_dir, stream)
+    go = mock.Mock(spec=Go, return_value=stream)
 
-    assert result == expected_modules
+    assert _parse_main_modules(go, {}, RootedPath(project_path)) == expected_modules
+
+
+def test_parse_main_modules_rejects_module_outside_its_workspace(
+    rooted_tmp_path: RootedPath,
+) -> None:
+    # go.work lists only "member", so Go does not report the module in "not-a-member" at all
+    member_dir = rooted_tmp_path.join_within_root("member")
+    go = mock.Mock(
+        spec=Go,
+        return_value=json.dumps(
+            {"Path": "example.com/member", "Main": True, "Dir": str(member_dir)}
+        ),
+    )
+
+    with pytest.raises(PackageRejected):
+        _parse_main_modules(go, {}, rooted_tmp_path.join_within_root("not-a-member"))
 
 
 @pytest.mark.parametrize("has_workspaces", (False, True))

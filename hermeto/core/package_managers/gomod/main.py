@@ -58,8 +58,6 @@ from hermeto.interface.logging import EnforcingModeLoggerAdapter
 # NOTE: the 'extra' dict is unused right now, but it's a positional argument for the adapter class
 log = EnforcingModeLoggerAdapter(logging.getLogger(__name__), {"enforcing_mode": Mode.STRICT})
 
-ModuleDict = dict[str, Any]
-
 
 class ParsedOrigin(_ParsedModel):
     """A Go module origin as returned by the -json option of go mod download (relevant fields only).
@@ -104,7 +102,6 @@ class ParsedPackage(_ParsedModel):
 class ResolvedGoModule(NamedTuple):
     """Contains the data for a resolved main module (a module in the user's repo)."""
 
-    parsed_main_module: ParsedModule
     parsed_modules: Iterable[ParsedModule]
     parsed_packages: Iterable[ParsedPackage]
     modules_in_go_sum: frozenset["ModuleID"]
@@ -512,7 +509,7 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
 
             modules = _create_modules_from_parsed_data(
                 main_module_dir,
-                [resolve_result.parsed_main_module, *resolve_result.parsed_modules],
+                resolve_result.parsed_modules,
                 resolve_result.modules_in_go_sum,
                 local_module_resolver,
                 go_work,
@@ -753,10 +750,9 @@ def _resolve_gomod(
     :param app_dir: the full path to the application source code
     :param request: app request this is for
     :param tmp_dir: one temporary directory for all go modules
-    :return: a dict containing the Go module itself ("module" key), the list of dictionaries
-        representing the dependencies ("module_deps" key), the top package level dependency
-        ("pkg" key), and a list of dictionaries representing the package level dependencies
-        ("pkg_deps" key)
+    :return: the modules involved in the build (the main module, any other workspace members
+        and their dependencies), the packages of those modules, and the modules that have
+        checksums in go.sum
     :raises PackageManagerError: if fetching dependencies fails
     """
     _protect_against_symlinks(app_dir)
@@ -772,77 +768,52 @@ def _resolve_gomod(
         modules_in_go_sum = _determine_which_modules_go_in_go_sum(app_dir, go_work)
         downloaded_modules = _acquire_modules(should_vendor, go, app_dir, go_work, run_params)
 
-        main_module, workspace_modules = _parse_local_modules(go_work, go, run_params, app_dir)
+        main_modules = _parse_main_modules(go, run_params, app_dir)
 
         deps = _go_list_deps(go, "all", run_params)
         package_modules = [pkg.module for pkg in deps if pkg.module and not pkg.module.main]
-        package_modules.extend(workspace_modules)
-        all_modules = _deduplicate_resolved_modules(package_modules, downloaded_modules)
+        all_modules = _deduplicate_resolved_modules(
+            chain(main_modules, package_modules), downloaded_modules
+        )
         _validate_local_modules(all_modules, app_dir, go_work)
 
         log.info("Retrieving the list of packages")
         all_packages = _parse_packages(go_work, go, run_params)
 
-    return ResolvedGoModule(main_module, all_modules, all_packages, modules_in_go_sum)
+    return ResolvedGoModule(all_modules, all_packages, modules_in_go_sum)
 
 
-def _parse_local_modules(
-    go_work: GoWork | None,
-    go: Go,
-    run_params: dict[str, Any],
-    app_dir: RootedPath,
-) -> tuple[ParsedModule, list[ParsedModule]]:
+def _parse_main_modules(
+    go: Go, run_params: dict[str, Any], app_dir: RootedPath
+) -> list[ParsedModule]:
+    """Parse the main module and, in workspace mode, every other workspace member.
+
+    Go treats all workspace members as main modules, so they need no separate handling.
+
+    :raises PackageRejected: if the module in app_dir is not one of them
     """
-    Identify and parse the main module and all workspace modules, if they exist.
+    json_stream = go(["list", "-e", "-m", "-json"], run_params)
+    main_modules = [ParsedModule.model_validate(obj) for obj in load_json_stream(json_stream)]
 
-    :return: A tuple containing the main module and a list of workspaces
-    """
-    workspace_modules = []
-    modules_json_stream = go(["list", "-e", "-m", "-json"], run_params).rstrip()
-    main_module_dict, workspace_dict_list = _process_modules_json_stream(
-        app_dir, modules_json_stream
-    )
+    # A go.work file in a parent directory puts Go in workspace mode even when it does not list
+    # this module. Go then describes the workspace members and silently leaves this module out.
+    main_module_dirs = {
+        app_dir.join_within_root(module.dir) for module in main_modules if module.dir
+    }
+    if app_dir not in main_module_dirs:
+        raise PackageRejected(
+            reason=(
+                f"The Go module at '{app_dir.subpath_from_root}' is not one of the main modules "
+                "that Go reports for it, so its dependencies cannot be resolved. This happens "
+                "when the go.work file that applies to the module does not list it."
+            ),
+            solution=(
+                "Run `go env GOWORK` in the module directory to find the go.work file in use, "
+                "then add the module to it with `go work use <module directory>`."
+            ),
+        )
 
-    main_module = ParsedModule(
-        path=main_module_dict["Path"],
-        main=True,
-        dir=main_module_dict["Dir"],
-    )
-
-    if go_work is not None:
-        # Go treats every workspace member as a main module
-        workspace_modules = [
-            ParsedModule(path=ws["Path"], main=True, dir=ws["Dir"]) for ws in workspace_dict_list
-        ]
-    return main_module, workspace_modules
-
-
-def _process_modules_json_stream(
-    app_dir: RootedPath, modules_json_stream: str
-) -> tuple[ModuleDict, list[ModuleDict]]:
-    """Process the json stream returned by "go list -m -json".
-
-    The stream will contain the module currently being processed, or a list of all workspaces in
-    case a go.work file is present in the repository.
-
-    :param app_dir: the path to the module directory
-    :param modules_json_stream: the json stream returned by "go list -m -json"
-    :return: A tuple containing the main module and a list of workspaces
-    """
-    module_list = []
-    main_module = None
-
-    for module in load_json_stream(modules_json_stream):
-        if module["Dir"] == str(app_dir):
-            main_module = module
-        else:
-            module_list.append(module)
-
-    # should never happen, since the main module will always be a part of the json stream
-    if not main_module:
-        raise RuntimeError('Failed to find the main module info in the "go list -m -json" output.')
-
-    return main_module, module_list
+    return main_modules
 
 
 def _parse_go_sum_from_workspaces(
