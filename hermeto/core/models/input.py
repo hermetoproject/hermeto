@@ -114,6 +114,7 @@ PackageManagerType = Literal[
     # Add experimental package managers (or package managers whose implementation is in progress)
     # here with an x- prefix (e.g. "x-foo"):
     "x-maven",
+    "x-nuget",
     "x-uv",
 ]
 
@@ -344,6 +345,12 @@ class NpmPackageInput(_PackageInputBase):
         return workspaces
 
 
+class NuGetPackageInput(_PackageInputBase):
+    """Accepted input for a nuget package."""
+
+    type: Literal["x-nuget"]
+
+
 class PipPackageInput(_PackageInputBase):
     """Accepted input for a pip package."""
 
@@ -472,6 +479,7 @@ PackageInput = Annotated[
     | GomodPackageInput
     | MavenPackageInput
     | NpmPackageInput
+    | NuGetPackageInput
     | PipPackageInput
     | PnpmPackageInput
     | RpmPackageInput
@@ -577,6 +585,11 @@ class Request(pydantic.BaseModel):
     def npm_packages(self) -> list[NpmPackageInput]:
         """Get the npm packages specified for this request."""
         return self._packages_by_type(NpmPackageInput)
+
+    @property
+    def nuget_packages(self) -> list[NuGetPackageInput]:
+        """Get the nuget packages specified for this request."""
+        return self._packages_by_type(NuGetPackageInput)
 
     @property
     def pip_packages(self) -> list[PipPackageInput]:
