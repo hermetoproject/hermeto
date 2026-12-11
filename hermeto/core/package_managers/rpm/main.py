@@ -168,8 +168,13 @@ class Package:
                 Property(name=f"{APP_NAME}:rpm_modularity_label", value=self.modularity_label)
             )
 
+        # Match the PURL version ("<version>-<release>") per Red Hat SBOM guidelines:
+        # https://github.com/RedHatProductSecurity/security-data-guidelines/blob/493e5efe29c5bb796bd38a43406dfc2e951c4b78/docs/sbom-details.md?plain=1#L115
         return Component(
-            name=self.name, version=self.version, purl=self.purl, properties=properties
+            name=self.name,
+            version=f"{self.version}-{self.release}",
+            purl=self.purl,
+            properties=properties,
         )
 
 

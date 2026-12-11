@@ -222,7 +222,7 @@ Example:
       "bom-ref": "pkg:rpm/centos/alternatives@1.24-2.el9?arch=x86_64&checksum=sha256:1e9effe6...&repository_id=baseos",
       "name": "alternatives",
       "purl": "pkg:rpm/centos/alternatives@1.24-2.el9?arch=x86_64&checksum=sha256:1e9effe6...&repository_id=baseos",
-      "version": "1.24",
+      "version": "1.24-2.el9",
       "properties": [{"name": "hermeto:found_by", "value": "hermeto"}],
       "type": "library"
     },
@@ -230,7 +230,7 @@ Example:
       "bom-ref": "pkg:rpm/centos/centos-stream-repos@9.0-36.el9?arch=noarch&repository_id=baseos",
       "name": "centos-stream-repos",
       "purl": "pkg:rpm/centos/centos-stream-repos@9.0-36.el9?arch=noarch&repository_id=baseos",
-      "version": "9.0",
+      "version": "9.0-36.el9",
       "properties": [
         {"name": "hermeto:found_by", "value": "hermeto"},
         {"name": "hermeto:missing_hash:in_file", "value": "rpms.lock.yaml"}

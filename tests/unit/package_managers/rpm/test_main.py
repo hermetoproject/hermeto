@@ -353,7 +353,7 @@ def test_generate_sbom_components(
     assert components == [
         Component(
             name=rpm_tags["name"],
-            version=rpm_tags["version"],
+            version=f"{rpm_tags['version']}-{rpm_tags['release']}",
             purl=purl_format_str.format(**{**rpm_tags, **metadata}),
             properties=sbom_properties,
         )
