@@ -1,0 +1,48 @@
+environment_variables:
+- name: NUGET_PACKAGES
+  value: ${output_dir}/deps/nuget/.global-packages/
+- name: RestorePackagesPath
+  value: ${output_dir}/deps/nuget/.global-packages/
+project_files:
+- abspath: ${test_case_tmp_path}/app/nuget.config
+  template: |
+    <?xml version="1.0" encoding="utf-8"?>
+    <configuration>
+      <packageSources>
+        <clear />
+        <add key="hermeto" value="${output_dir}/deps/nuget/" />
+      </packageSources>
+      <fallbackPackageFolders>
+        <clear />
+      </fallbackPackageFolders>
+      <packageSourceMapping>
+        <clear />
+        <packageSource key="hermeto">
+          <package pattern="*" />
+        </packageSource>
+      </packageSourceMapping>
+      <auditSources>
+        <clear />
+      </auditSources>
+    </configuration>
+- abspath: ${test_case_tmp_path}/shared/nuget.config
+  template: |
+    <?xml version="1.0" encoding="utf-8"?>
+    <configuration>
+      <packageSources>
+        <clear />
+        <add key="hermeto" value="${output_dir}/deps/nuget/" />
+      </packageSources>
+      <fallbackPackageFolders>
+        <clear />
+      </fallbackPackageFolders>
+      <packageSourceMapping>
+        <clear />
+        <packageSource key="hermeto">
+          <package pattern="*" />
+        </packageSource>
+      </packageSourceMapping>
+      <auditSources>
+        <clear />
+      </auditSources>
+    </configuration>
