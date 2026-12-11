@@ -30,7 +30,7 @@
       ],
       "purl": "pkg:rpm/centos/centos-stream-repos@9.0-36.el9?arch=noarch&repository_id=baseos",
       "type": "library",
-      "version": "9.0"
+      "version": "9.0-36.el9"
     }
   ],
   "metadata": {

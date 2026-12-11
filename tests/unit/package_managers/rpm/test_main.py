@@ -293,6 +293,13 @@ DOWNLOAD_URL = f"https://example.com/{RPM_FILE}"
             id="with_epoch",
         ),
         pytest.param(
+            {"epoch": "0"},
+            {"repoid": "foorepo", "url": DOWNLOAD_URL, "checksum": "sha256:21bb2a09"},
+            "pkg:rpm/{name}@{version}-{release}?arch={arch}&checksum={checksum}&epoch={epoch}&repository_id={repoid}",
+            [],
+            id="with_zero_epoch",
+        ),
+        pytest.param(
             {"arch": "noarch"},
             {"repoid": "foorepo", "url": DOWNLOAD_URL, "checksum": "sha256:21bb2a09"},
             "pkg:rpm/{name}@{version}-{release}?arch={arch}&checksum={checksum}&repository_id={repoid}",
@@ -350,10 +357,11 @@ def test_generate_sbom_components(
     mock_run_cmd.return_value = "\n".join([f"{k}={v}" for k, v in rpm_tags.items()])
     components = _generate_sbom_components(files_metadata, Path("rpms.lock.yaml"))
 
+    epoch = f"{rpm_tags['epoch']}:" if "epoch" in rpm_tags else ""
     assert components == [
         Component(
             name=rpm_tags["name"],
-            version=rpm_tags["version"],
+            version=f"{epoch}{rpm_tags['version']}-{rpm_tags['release']}",
             purl=purl_format_str.format(**{**rpm_tags, **metadata}),
             properties=sbom_properties,
         )
