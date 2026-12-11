@@ -168,8 +168,15 @@ class Package:
                 Property(name=f"{APP_NAME}:rpm_modularity_label", value=self.modularity_label)
             )
 
+        # Match Syft's RPM EVR format ("[epoch:]version-release") so vulnerability scanners
+        # have the full comparable version (epoch is included only when set in the RPM header):
+        # https://github.com/anchore/syft/blob/v1.57.2/syft/pkg/cataloger/redhat/parse_rpm_db.go#L188
+        epoch = f"{self.epoch}:" if self.epoch is not None else ""
         return Component(
-            name=self.name, version=self.version, purl=self.purl, properties=properties
+            name=self.name,
+            version=f"{epoch}{self.version}-{self.release}",
+            purl=self.purl,
+            properties=properties,
         )
 
 
