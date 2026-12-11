@@ -1,0 +1,42 @@
+{
+  "annotations": [
+    {
+      "annotator": {
+        "organization": {
+          "name": "red hat"
+        }
+      },
+      "subjects": [
+        "pkg:nuget/Newtonsoft.Json@13.0.4"
+      ],
+      "text": "hermeto:backend:experimental:x-nuget",
+      "timestamp": "2025-01-01T00:00:00Z"
+    }
+  ],
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:nuget/Newtonsoft.Json@13.0.4",
+      "name": "Newtonsoft.Json",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:nuget/Newtonsoft.Json@13.0.4",
+      "type": "library",
+      "version": "13.0.4"
+    }
+  ],
+  "metadata": {
+    "tools": [
+      {
+        "name": "hermeto",
+        "vendor": "red hat"
+      }
+    ]
+  },
+  "specVersion": "1.6",
+  "version": 1
+}
