@@ -4,6 +4,7 @@ import logging
 from hermeto.core.errors import ChecksumVerificationFailed
 from hermeto.core.models.input import Request
 from hermeto.core.models.output import RequestOutput
+from hermeto.core.models.sbom import Annotation, create_backend_annotation
 from hermeto.core.package_managers.nuget.content_hash import content_hash
 from hermeto.core.package_managers.nuget.feed import V3Feed
 from hermeto.core.package_managers.nuget.lockfile import Lockfile
@@ -35,7 +36,12 @@ def fetch_nuget_source(request: Request) -> RequestOutput:
     for package, path in package_paths.items():
         _verify_content_hash(package, path)
 
-    return RequestOutput.from_obj_list(components=[])
+    components = [package.to_component() for package in packages]
+    annotations: list[Annotation] = []
+    if backend_annotation := create_backend_annotation(components, "x-nuget"):
+        annotations.append(backend_annotation)
+
+    return RequestOutput.from_obj_list(components=components, annotations=annotations)
 
 
 def _verify_content_hash(package: NuGetPackage, path: RootedPath) -> None:
