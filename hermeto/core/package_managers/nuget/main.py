@@ -1,9 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import logging
+
+from hermeto.core.errors import ChecksumVerificationFailed
 from hermeto.core.models.input import Request
 from hermeto.core.models.output import RequestOutput
+from hermeto.core.package_managers.nuget.content_hash import content_hash
 from hermeto.core.package_managers.nuget.feed import V3Feed
 from hermeto.core.package_managers.nuget.lockfile import Lockfile
 from hermeto.core.package_managers.nuget.models import NuGetPackage, PackageSource
+from hermeto.core.rooted_path import RootedPath
+
+log = logging.getLogger(__name__)
 
 NUGET_ORG = PackageSource("nuget.org", "https://api.nuget.org/v3/index.json")
 
@@ -25,4 +32,27 @@ def fetch_nuget_source(request: Request) -> RequestOutput:
 
     V3Feed(NUGET_ORG).fetch(package_paths)
 
+    for package, path in package_paths.items():
+        _verify_content_hash(package, path)
+
     return RequestOutput.from_obj_list(components=[])
+
+
+def _verify_content_hash(package: NuGetPackage, path: RootedPath) -> None:
+    actual = content_hash(path)
+    if actual != package.content_hash:
+        log.warning(
+            "%s: content hash does not match (expected: %s, got: %s)",
+            path.path.name,
+            package.content_hash,
+            actual,
+        )
+
+        raise ChecksumVerificationFailed(
+            path.path.name,
+            solution=(
+                "Make sure packages.lock.json is up to date, e.g. by regenerating it with "
+                "`dotnet restore --force-evaluate`. The same package version may also be "
+                "locked with different content hashes in two projects."
+            ),
+        )
