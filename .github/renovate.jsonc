@@ -156,6 +156,18 @@
         "createrepo-c"
       ],
       "allowedVersions": "<1.2.2"
+    },
+    // soupsieve 4.0 dropped support for Python <3.11.5
+    // TODO: drop this when minimum supported Python is raised to 3.12
+    {
+      "description": "Limit soupsieve to versions below 4.0",
+      "matchManagers": [
+        "pip_requirements"
+      ],
+      "matchPackageNames": [
+        "soupsieve"
+      ],
+      "allowedVersions": "<4.0"
     }
   ]
 }
