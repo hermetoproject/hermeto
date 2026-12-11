@@ -2,10 +2,11 @@
 import json
 from typing import Any
 
-from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound
+from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound, UnsupportedFeature
 from hermeto.core.package_managers.nuget.models import NuGetPackage
 from hermeto.core.rooted_path import RootedPath
 
+SUPPORTED_LOCKFILE_VERSIONS = frozenset({1, 2})
 REGENERATE_LOCKFILE_SOLUTION = "Regenerate the lockfile with `dotnet restore --use-lock-file`."
 
 # Parsed content of packages.lock.json
@@ -21,6 +22,17 @@ class Lockfile:
                 path.path,
                 "the lockfile is not a JSON object",
                 solution=REGENERATE_LOCKFILE_SOLUTION,
+            )
+
+        version = data.get("version")
+        if version not in SUPPORTED_LOCKFILE_VERSIONS:
+            raise UnsupportedFeature(
+                f"{path.path}: lockfile version {version} is unsupported, "
+                f"supported versions: {sorted(SUPPORTED_LOCKFILE_VERSIONS)}",
+                solution=(
+                    "Use one of the supported lockfile versions. If you need a newer one, "
+                    "please report your interest to the maintainers."
+                ),
             )
 
         self.path = path

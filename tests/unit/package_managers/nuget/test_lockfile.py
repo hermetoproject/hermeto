@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import pytest
 
-from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound
+from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound, UnsupportedFeature
 from hermeto.core.package_managers.nuget.lockfile import Lockfile, LockfileData
 from hermeto.core.package_managers.nuget.models import NuGetPackage
 from hermeto.core.rooted_path import RootedPath
@@ -22,6 +22,18 @@ def test_from_file_malformed_json(rooted_tmp_path: RootedPath) -> None:
 def test_init_not_a_json_object(rooted_tmp_path: RootedPath) -> None:
     with pytest.raises(InvalidLockfileFormat):
         Lockfile(rooted_tmp_path, [])  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param({"dependencies": {}}, id="missing"),
+        pytest.param({"version": 3, "dependencies": {}}, id="version_3"),
+    ],
+)
+def test_init_unsupported_version(rooted_tmp_path: RootedPath, data: LockfileData) -> None:
+    with pytest.raises(UnsupportedFeature):
+        Lockfile(rooted_tmp_path, data)
 
 
 def test_resolve_packages_across_target_frameworks(rooted_tmp_path: RootedPath) -> None:
