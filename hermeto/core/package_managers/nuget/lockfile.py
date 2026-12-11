@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
@@ -19,8 +19,16 @@ PackageId = Annotated[str, StringConstraints(pattern=r"^\w+([.-]\w+)*$", max_len
 
 
 class _LockedPackage(BaseModel):
+    type: Literal["Direct", "Transitive", "CentralTransitive"]
     resolved: str
     content_hash: str = Field(alias="contentHash")
+
+
+class _LockedProject(BaseModel):
+    type: Literal["Project"]
+
+
+LockedDependency = Annotated[_LockedPackage | _LockedProject, Field(discriminator="type")]
 
 
 # Validated before the rest, other versions may have a different layout
@@ -45,7 +53,7 @@ def _check_version_is_supported(version: int, lockfile_path: RootedPath) -> None
 class NuGetLockfile(BaseModel):
     """A NuGet packages.lock.json."""
 
-    dependencies: dict[TargetFramework, dict[PackageId, _LockedPackage]]
+    dependencies: dict[TargetFramework, dict[PackageId, LockedDependency]]
 
     @classmethod
     def from_dir(cls, project_dir: RootedPath) -> Self:
@@ -82,7 +90,10 @@ class NuGetLockfile(BaseModel):
         """Return the packages pinned in the lockfile."""
         packages = set()
         for framework_packages in self.dependencies.values():
-            for package_id, package in framework_packages.items():
-                packages.add(NuGetPackage(package_id, package.resolved, package.content_hash))
+            for package_id, dependency in framework_packages.items():
+                if isinstance(dependency, _LockedProject):
+                    continue
+
+                packages.add(NuGetPackage(package_id, dependency.resolved, dependency.content_hash))
 
         return packages

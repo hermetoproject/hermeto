@@ -85,6 +85,41 @@ def test_resolve_packages_across_target_frameworks(rooted_tmp_path: RootedPath) 
     }
 
 
+def test_resolve_packages_skips_projects(rooted_tmp_path: RootedPath) -> None:
+    _write_lockfile(
+        rooted_tmp_path,
+        {
+            "version": 1,
+            "dependencies": {
+                "net8.0": {
+                    "Package": {"type": "Direct", "resolved": "1.0.0", "contentHash": "hash"},
+                    "OtherProject": {"type": "Project"},
+                },
+            },
+        },
+    )
+
+    packages = NuGetLockfile.from_dir(rooted_tmp_path).resolve_packages()
+
+    assert packages == {NuGetPackage("Package", "1.0.0", "hash")}
+
+
+@pytest.mark.parametrize(
+    "dependency",
+    [
+        pytest.param({"resolved": "1.0.0", "contentHash": "hash"}, id="missing"),
+        pytest.param({"type": "Unknown", "resolved": "1.0.0", "contentHash": "hash"}, id="unknown"),
+    ],
+)
+def test_from_dir_invalid_dependency_type(rooted_tmp_path: RootedPath, dependency: object) -> None:
+    _write_lockfile(
+        rooted_tmp_path, {"version": 1, "dependencies": {"net8.0": {"Package": dependency}}}
+    )
+
+    with pytest.raises(InvalidLockfileFormat):
+        NuGetLockfile.from_dir(rooted_tmp_path)
+
+
 @pytest.mark.parametrize(
     "content",
     [
