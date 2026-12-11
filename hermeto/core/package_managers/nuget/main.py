@@ -3,8 +3,9 @@ import logging
 
 from hermeto.core.errors import ChecksumVerificationFailed
 from hermeto.core.models.input import Request
-from hermeto.core.models.output import RequestOutput
+from hermeto.core.models.output import ProjectFile, RequestOutput
 from hermeto.core.models.sbom import Annotation, create_backend_annotation
+from hermeto.core.package_managers.nuget.config import hermetic_nuget_config
 from hermeto.core.package_managers.nuget.content_hash import content_hash
 from hermeto.core.package_managers.nuget.feed import V3Feed
 from hermeto.core.package_managers.nuget.lockfile import Lockfile
@@ -22,9 +23,11 @@ def fetch_nuget_source(request: Request) -> RequestOutput:
     deps_dir.path.mkdir(parents=True, exist_ok=True)
 
     packages: set[NuGetPackage] = set()
+    project_files: list[ProjectFile] = []
     for project in request.nuget_packages:
         project_dir = request.source_dir.join_within_root(project.path)
         packages |= Lockfile.from_file(project_dir).resolve_packages()
+        project_files.append(hermetic_nuget_config(project_dir))
 
     package_paths = {
         package: deps_dir.join_within_root(f"{package.name}.{package.version}.nupkg")
@@ -41,7 +44,9 @@ def fetch_nuget_source(request: Request) -> RequestOutput:
     if backend_annotation := create_backend_annotation(components, "x-nuget"):
         annotations.append(backend_annotation)
 
-    return RequestOutput.from_obj_list(components=components, annotations=annotations)
+    return RequestOutput.from_obj_list(
+        components=components, project_files=project_files, annotations=annotations
+    )
 
 
 def _verify_content_hash(package: NuGetPackage, path: RootedPath) -> None:
