@@ -6,8 +6,6 @@ import shutil
 import tempfile
 import urllib
 from collections.abc import Iterable, Iterator
-from datetime import datetime, timezone
-from functools import cached_property
 from itertools import chain
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,7 +13,6 @@ from types import TracebackType
 from typing import Any, Literal, NamedTuple, NoReturn, Optional, Self
 
 import git
-import semver
 from packageurl import PackageURL
 
 from hermeto import APP_NAME
@@ -23,7 +20,6 @@ from hermeto.core.config import get_config
 from hermeto.core.constants import Mode
 from hermeto.core.errors import (
     FetchError,
-    GitError,
     InvalidInput,
     LockfileNotFound,
     NotAGitRepo,
@@ -52,16 +48,15 @@ from hermeto.core.package_managers.gomod.go import (
     _ParsedModel,
     _select_toolchain,
 )
+from hermeto.core.package_managers.gomod.local import LocalModuleResolver
 from hermeto.core.package_managers.gomod.utils import _clean_go_modcache, _go_exec_env
 from hermeto.core.rooted_path import RootedPath
-from hermeto.core.scm import GitRepo, RepoID, get_repo_for_path, get_repo_id
+from hermeto.core.scm import GitSourceLocation, get_repo_for_path
 from hermeto.core.utils import GIT_PRISTINE_ENV, load_json_stream
 from hermeto.interface.logging import EnforcingModeLoggerAdapter
 
 # NOTE: the 'extra' dict is unused right now, but it's a positional argument for the adapter class
 log = EnforcingModeLoggerAdapter(logging.getLogger(__name__), {"enforcing_mode": Mode.STRICT})
-
-ModuleDict = dict[str, Any]
 
 
 class ParsedOrigin(_ParsedModel):
@@ -89,6 +84,7 @@ class ParsedModule(_ParsedModel):
     main: bool = False
     replace: Optional["ParsedModule"] = None
     origin: ParsedOrigin | None = None
+    dir: str | None = None
 
 
 class ParsedPackage(_ParsedModel):
@@ -106,7 +102,6 @@ class ParsedPackage(_ParsedModel):
 class ResolvedGoModule(NamedTuple):
     """Contains the data for a resolved main module (a module in the user's repo)."""
 
-    parsed_main_module: ParsedModule
     parsed_modules: Iterable[ParsedModule]
     parsed_packages: Iterable[ParsedPackage]
     modules_in_go_sum: frozenset["ModuleID"]
@@ -117,33 +112,27 @@ class Module(NamedTuple):
 
     name: the resolved name for this module
     original_name: module's name as written in go.mod, before any replacement
-    real_path: real path to locate the package on the Internet, which might differ from its name
     version: the resolved version for this module
-    main: if this is the main module in the repository subpath that is being processed
     missing_hash_in_file: path (relative to repository root) to the go.sum file which should have
         had a checksum for this module but didn't
     proxy: the list of custom proxy URLs used to fetch this module, or None if the module was
         fetched directly from VCS or only via the canonical Go proxy (proxy.golang.org).
-    repo_id: optional RepoID to carry data necessary to construct vcs_url
-    local_replace: a flag to mark Modules which were obtained via a replace with a local path.
+    source: optional GitSourceLocation to carry data necessary to construct vcs_url
     """
 
     name: str
     original_name: str
-    real_path: str
     version: str
-    main: bool = False
     missing_hash_in_file: Path | None = None
     proxy: list[str] | None = None
-    repo_id: RepoID | None = None
-    local_replace: bool = False
+    source: GitSourceLocation | None = None
 
     @property
     def purl(self) -> str:
         """Get the purl for this module."""
         purl = PackageURL(
             type="golang",
-            name=self.real_path,
+            name=self.name,
             version=self.version,
             qualifiers={"type": "module"} | _vcs_url_if_needed(self),
         )
@@ -193,21 +182,14 @@ class Package(NamedTuple):
         return self.module.name
 
     @property
-    def real_path(self) -> str:
-        """Get the real path to locate this package on the Internet."""
-        if self.relative_path:
-            return f"{self.module.real_path}/{self.relative_path}"
-
-        return self.module.real_path
-
-    @property
     def purl(self) -> str:
         """Get the purl for this package."""
+        source_relative_path = Path(self.relative_path) if self.relative_path else None
         purl = PackageURL(
             type="golang",
-            name=self.real_path,
+            name=self.name,
             version=self.module.version,
-            qualifiers={"type": "package"} | _vcs_url_if_needed(self.module),
+            qualifiers={"type": "package"} | _vcs_url_if_needed(self.module, source_relative_path),
         )
         return purl.to_string()
 
@@ -221,14 +203,15 @@ class Package(NamedTuple):
         )
 
 
-def _vcs_url_if_needed(module: Module) -> dict[str, str]:
+def _vcs_url_if_needed(
+    module: Module,
+    relative_path: Path | None = None,
+) -> dict[str, str]:
     """Determine whether a vcs_url qualifier is necessary and provide one."""
-    if (module.main or module.local_replace) and (module.repo_id is not None):
-        # The main module is always consumed from a local filesystem and it is always
-        # a clone of a repository, thus adding vcs_url to it.
-        # Local replaces need a vcs_url as well and are supposed to be consumed from the file
-        # system too.
-        return {"vcs_url": module.repo_id.as_vcs_url_qualifier()}
+    if module.source is not None:
+        # Locally sourced modules are consumed from a Git working tree, so their repository
+        # provenance needs to be included in the PURL.
+        return {"vcs_url": module.source.as_vcs_url_qualifier(relative_path)}
     return dict()
 
 
@@ -303,63 +286,72 @@ def _get_proxy_for_module(module: ParsedModule) -> list[str] | None:
     return [p for p in proxies if p != "direct"]
 
 
+def _get_local_module_dir(
+    module: ParsedModule, app_dir: RootedPath, go_work: GoWork | None
+) -> RootedPath | None:
+    """Return where a module lives within the request source, or None if it is not local.
+
+    :raises PathOutsideRoot: if the module lives outside the request source
+    """
+    if module.main:
+        if not module.dir:
+            # Should not happen, Go always reports where a main module lives
+            raise RuntimeError(f"Directory was not identified for main module {module.path}")
+        return app_dir.join_within_root(module.dir)
+
+    if (replacement := module.replace) is not None and replacement.version is None:
+        # module/name v1.0.0 => ./local/path
+        # Go reports an absolute Dir; vendor/modules.txt only has a replacement path.
+        # In workspace mode, Go rebases relative replacements to the go.work directory,
+        # including those originally declared in a workspace member's go.mod.
+        replacement_base = (
+            go_work.rooted_path.join_within_root("..") if go_work is not None else app_dir
+        )
+        return replacement_base.join_within_root(replacement.dir or replacement.path)
+
+    return None
+
+
 def _create_modules_from_parsed_data(
-    main_module: Module,
     main_module_dir: RootedPath,
     parsed_modules: Iterable[ParsedModule],
     modules_in_go_sum: frozenset[ModuleID],
-    version_resolver: "ModuleVersionResolver",
+    local_module_resolver: LocalModuleResolver,
     go_work: GoWork | None,
 ) -> list[Module]:
     def _create_module(module: ParsedModule) -> Module:
+        local_dir = _get_local_module_dir(module, main_module_dir, go_work)
+        if local_dir is not None:
+            resolution = local_module_resolver.resolve(module.path, local_dir)
+            return Module(
+                name=module.path,
+                version=resolution.version,
+                original_name=module.path,
+                source=resolution.source,
+            )
+
         mod_id = _get_module_id(module)
-        name, version_or_path = mod_id
-        original_name = module.path
+        name, version = mod_id
         missing_hash_in_file = None
 
-        repo_id, proxy, local_replace = None, None, False
-        if not version_or_path.startswith("."):
-            version = version_or_path
-            real_path = name
-            proxy = _get_proxy_for_module(module)
+        proxy = _get_proxy_for_module(module)
 
-            if mod_id not in modules_in_go_sum:
-                if go_work:
-                    go_work_subpath = go_work.rooted_path.subpath_from_root
-                    missing_hash_in_file = go_work_subpath.parent / "go.work.sum"
-                else:
-                    missing_hash_in_file = main_module_dir.subpath_from_root / "go.sum"
+        if mod_id not in modules_in_go_sum:
+            if go_work:
+                go_work_subpath = go_work.rooted_path.subpath_from_root
+                missing_hash_in_file = go_work_subpath.parent / "go.work.sum"
+            else:
+                missing_hash_in_file = main_module_dir.subpath_from_root / "go.sum"
 
-                log.warning("checksum not found in %s: %s@%s", missing_hash_in_file, name, version)
-        else:
-            # module/name v1.0.0 => ./local/path
-            resolved_replacement_path = main_module_dir.join_within_root(version_or_path)
-            version = version_resolver.get_golang_version(module.path, resolved_replacement_path)
-            real_path = _resolve_path_for_local_replacement(module)
-            local_replace = True
-            repo_id = get_repo_id(main_module_dir.path)
+            log.warning("checksum not found in %s: %s@%s", missing_hash_in_file, name, version)
 
         return Module(
             name=name,
             version=version,
-            original_name=original_name,
-            real_path=real_path,
+            original_name=module.path,
             missing_hash_in_file=missing_hash_in_file,
             proxy=proxy,
-            local_replace=local_replace,
-            repo_id=repo_id,
         )
-
-    def _resolve_path_for_local_replacement(module: ParsedModule) -> str:
-        """Resolve all instances of "." and ".." for a local replacement."""
-        if not module.replace:
-            # Should not happen, this function will only be called for replaced modules
-            raise RuntimeError("Can't resolve path for a module that was not replaced")
-
-        path = f"{main_module.real_path}/{module.replace.path}"
-
-        platform_specific_path = os.path.normpath(path)
-        return Path(platform_specific_path).as_posix()
 
     return [_create_module(module) for module in parsed_modules]
 
@@ -462,14 +454,7 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
     components: list[Component] = []
     annotations: list[Annotation] = []
 
-    repo_name = _get_repository_name(request.source_dir)
-    try:
-        version_resolver = ModuleVersionResolver.from_repo_path(request.source_dir)
-    except NotAGitRepo:
-        if enforcing_mode == Mode.PERMISSIVE:
-            version_resolver = ModuleVersionResolver.from_non_git_source()
-        else:
-            raise
+    local_module_resolver = LocalModuleResolver(request.source_dir)
 
     gomod_download_dir = request.output_dir.join_within_root("deps/gomod/pkg/mod/cache/download")
     gomod_download_dir.mkdir(exist_ok=True, parents=True)
@@ -494,7 +479,7 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
 
             try:
                 resolve_result = _resolve_gomod(
-                    main_module_dir, request, Path(tmp_dir.name), version_resolver, go, go_work
+                    main_module_dir, request, Path(tmp_dir.name), go, go_work
                 )
             except PackageManagerError:
                 log.error("Failed to fetch gomod dependencies")
@@ -522,20 +507,12 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
                         ),
                     )
 
-            main_module = _create_main_module_from_parsed_data(
-                main_module_dir, repo_name, resolve_result.parsed_main_module
-            )
-
-            modules = [main_module]
-            modules.extend(
-                _create_modules_from_parsed_data(
-                    main_module,
-                    main_module_dir,
-                    resolve_result.parsed_modules,
-                    resolve_result.modules_in_go_sum,
-                    version_resolver,
-                    go_work,
-                )
+            modules = _create_modules_from_parsed_data(
+                main_module_dir,
+                resolve_result.parsed_modules,
+                resolve_result.modules_in_go_sum,
+                local_module_resolver,
+                go_work,
             )
 
             packages = _create_packages_from_parsed_data(modules, resolve_result.parsed_packages)
@@ -581,51 +558,6 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
         ],
         annotations=annotations,
     )
-
-
-def _create_main_module_from_parsed_data(
-    main_module_dir: RootedPath, repo_name: str | None, parsed_main_module: ParsedModule
-) -> Module:
-    resolved_subpath = main_module_dir.subpath_from_root
-
-    if repo_name is None:
-        # PERMISSIVE mode without git repo - use the module path as resolved_path
-        resolved_path = parsed_main_module.path
-        repo_id = None
-    elif str(resolved_subpath) == ".":
-        resolved_path = repo_name
-        repo_id = get_repo_id(main_module_dir)
-    else:
-        resolved_path = f"{repo_name}/{resolved_subpath}"
-        repo_id = get_repo_id(main_module_dir)
-
-    if not parsed_main_module.version:
-        # Should not happen, since the version is always resolved from the Git repo
-        raise RuntimeError(f"Version was not identified for main module at {resolved_subpath}")
-
-    return Module(
-        name=parsed_main_module.path,
-        original_name=parsed_main_module.path,
-        version=parsed_main_module.version,
-        real_path=resolved_path,
-        main=True,
-        repo_id=repo_id,
-    )
-
-
-def _get_repository_name(source_dir: RootedPath) -> str | None:
-    """Return the name resolved from the Git origin URL.
-
-    The name is a treated form of the URL, after stripping the scheme, user and .git extension.
-    """
-    try:
-        repo_id = get_repo_id(source_dir)
-    except NotAGitRepo:
-        if get_config().mode == Mode.PERMISSIVE:
-            return None
-        raise
-    url = repo_id.parsed_origin_url
-    return f"{url.hostname}{url.path.rstrip('/').removesuffix('.git')}"
 
 
 def _protect_against_symlinks(app_dir: RootedPath) -> None:
@@ -808,7 +740,6 @@ def _resolve_gomod(
     app_dir: RootedPath,
     request: Request,
     tmp_dir: Path,
-    version_resolver: "ModuleVersionResolver",
     go: Go,
     go_work: GoWork | None,
 ) -> ResolvedGoModule:
@@ -819,10 +750,9 @@ def _resolve_gomod(
     :param app_dir: the full path to the application source code
     :param request: app request this is for
     :param tmp_dir: one temporary directory for all go modules
-    :return: a dict containing the Go module itself ("module" key), the list of dictionaries
-        representing the dependencies ("module_deps" key), the top package level dependency
-        ("pkg" key), and a list of dictionaries representing the package level dependencies
-        ("pkg_deps" key)
+    :return: the modules involved in the build (the main module, any other workspace members
+        and their dependencies), the packages of those modules, and the modules that have
+        checksums in go.sum
     :raises PackageManagerError: if fetching dependencies fails
     """
     _protect_against_symlinks(app_dir)
@@ -838,99 +768,52 @@ def _resolve_gomod(
         modules_in_go_sum = _determine_which_modules_go_in_go_sum(app_dir, go_work)
         downloaded_modules = _acquire_modules(should_vendor, go, app_dir, go_work, run_params)
 
-        main_module, workspace_modules = _parse_local_modules(
-            go_work, go, run_params, app_dir, version_resolver
-        )
+        main_modules = _parse_main_modules(go, run_params, app_dir)
 
         deps = _go_list_deps(go, "all", run_params)
         package_modules = [pkg.module for pkg in deps if pkg.module and not pkg.module.main]
-        package_modules.extend(workspace_modules)
-        all_modules = _deduplicate_resolved_modules(package_modules, downloaded_modules)
-        _validate_local_replacements(all_modules, app_dir)
+        all_modules = _deduplicate_resolved_modules(
+            chain(main_modules, package_modules), downloaded_modules
+        )
+        _validate_local_modules(all_modules, app_dir, go_work)
 
         log.info("Retrieving the list of packages")
         all_packages = _parse_packages(go_work, go, run_params)
 
-    return ResolvedGoModule(main_module, all_modules, all_packages, modules_in_go_sum)
+    return ResolvedGoModule(all_modules, all_packages, modules_in_go_sum)
 
 
-def _parse_local_modules(
-    go_work: GoWork | None,
-    go: Go,
-    run_params: dict[str, Any],
-    app_dir: RootedPath,
-    version_resolver: "ModuleVersionResolver",
-) -> tuple[ParsedModule, list[ParsedModule]]:
+def _parse_main_modules(
+    go: Go, run_params: dict[str, Any], app_dir: RootedPath
+) -> list[ParsedModule]:
+    """Parse the main module and, in workspace mode, every other workspace member.
+
+    Go treats all workspace members as main modules, so they need no separate handling.
+
+    :raises PackageRejected: if the module in app_dir is not one of them
     """
-    Identify and parse the main module and all workspace modules, if they exist.
+    json_stream = go(["list", "-e", "-m", "-json"], run_params)
+    main_modules = [ParsedModule.model_validate(obj) for obj in load_json_stream(json_stream)]
 
-    :return: A tuple containing the main module and a list of workspaces
-    """
-    workspace_modules = []
-    modules_json_stream = go(["list", "-e", "-m", "-json"], run_params).rstrip()
-    main_module_dict, workspace_dict_list = _process_modules_json_stream(
-        app_dir, modules_json_stream
-    )
+    # A go.work file in a parent directory puts Go in workspace mode even when it does not list
+    # this module. Go then describes the workspace members and silently leaves this module out.
+    main_module_dirs = {
+        app_dir.join_within_root(module.dir) for module in main_modules if module.dir
+    }
+    if app_dir not in main_module_dirs:
+        raise PackageRejected(
+            reason=(
+                f"The Go module at '{app_dir.subpath_from_root}' is not one of the main modules "
+                "that Go reports for it, so its dependencies cannot be resolved. This happens "
+                "when the go.work file that applies to the module does not list it."
+            ),
+            solution=(
+                "Run `go env GOWORK` in the module directory to find the go.work file in use, "
+                "then add the module to it with `go work use <module directory>`."
+            ),
+        )
 
-    main_module_path = main_module_dict["Path"]
-    main_module_version = version_resolver.get_golang_version(main_module_path, app_dir)
-
-    main_module = ParsedModule(
-        path=main_module_path,
-        version=main_module_version,
-        main=True,
-    )
-
-    if go_work is not None:
-        workspace_modules = [_parse_workspace_module(go_work, ws) for ws in workspace_dict_list]
-    return main_module, workspace_modules
-
-
-def _process_modules_json_stream(
-    app_dir: RootedPath, modules_json_stream: str
-) -> tuple[ModuleDict, list[ModuleDict]]:
-    """Process the json stream returned by "go list -m -json".
-
-    The stream will contain the module currently being processed, or a list of all workspaces in
-    case a go.work file is present in the repository.
-
-    :param app_dir: the path to the module directory
-    :param modules_json_stream: the json stream returned by "go list -m -json"
-    :return: A tuple containing the main module and a list of workspaces
-    """
-    module_list = []
-    main_module = None
-
-    for module in load_json_stream(modules_json_stream):
-        if module["Dir"] == str(app_dir):
-            main_module = module
-        else:
-            module_list.append(module)
-
-    # should never happen, since the main module will always be a part of the json stream
-    if not main_module:
-        raise RuntimeError('Failed to find the main module info in the "go list -m -json" output.')
-
-    return main_module, module_list
-
-
-def _parse_workspace_module(go_work: GoWork, module: ModuleDict) -> ParsedModule:
-    """Create a ParsedModule from a listed workspace.
-
-    The replacement info returned will always be relative to the go.work file path.
-    """
-    # there's only ever going to be a single match
-    for wp in go_work.workspace_paths:
-        if str(wp) == module["Dir"]:
-            break
-    else:
-        # This should be impossible
-        raise RuntimeError(f"Failed to match a module based on '{module['Dir']}'")
-
-    return ParsedModule(
-        path=module["Path"],
-        replace=ParsedModule(path=f"./{wp.relative_to(go_work.path.parent)}"),
-    )
+    return main_modules
 
 
 def _parse_go_sum_from_workspaces(
@@ -1046,330 +929,12 @@ class GoCacheTemporaryDirectory(tempfile.TemporaryDirectory):
             super().__exit__(exc, value, tb)
 
 
-class ModuleVersionResolver:
-    """Resolves the versions of Go modules in a git repository."""
-
-    _DUMMY_PSEUDO_VERSION = "v0.0.0-19700101000000-000000000000"
-
-    def __init__(self, repo: GitRepo, commit: git.objects.commit.Commit):
-        """Initialize a ModuleVersionResolver for the provided Repo."""
-        self._repo = repo
-        self._commit = commit
-
-    @classmethod
-    def from_repo_path(cls, repo_path: RootedPath) -> Self:
-        """Fetch tags from a git Repo and return a ModuleVersionResolver."""
-        repo = GitRepo(repo_path)
-        commit = repo.commit(repo.rev_parse("HEAD").hexsha)
-        try:
-            # Do not run 'git fetch --tags' because that fetches pretty much everything from the
-            # remote. Save bandwidth and storage with an explicit refspec instead.
-            # See man 1 git-fetch for the authoritative answer.
-            #
-            # Don't recurse into submodules. The tags are all we need, but by default git also
-            # follows submodules referenced by the fetched tags, which aborts the whole fetch when
-            # a submodule path crosses a symlink in the working tree.
-            repo.remote().fetch(
-                refspec="+refs/tags/*:refs/tags/*", force=True, no_recurse_submodules=True
-            )
-        except GitError as ex:
-            raise FetchError(
-                f"Failed to fetch the tags on the Git repository ({type(ex).__name__}) "
-                f"for {repo.working_tree_dir}: "
-                f"{str(ex)}"
-            )
-
-        return cls(repo, commit)
-
-    @classmethod
-    def from_non_git_source(cls) -> Self:
-        """Return a resolver for non-git sources that produces a dummy pseudo-version."""
-        resolver = cls.__new__(cls)
-        resolver._repo = None  # type: ignore[assignment]
-        resolver._commit = None  # type: ignore[assignment]
-        return resolver
-
-    @cached_property
-    def _commit_tags(self) -> list[str]:
-        """Return the git tags pointing to the current commit."""
-        return self._get_commit_tags()
-
-    @cached_property
-    def _all_tags(self) -> list[str]:
-        """Return all of the git tags pointing to the current and preceding commits."""
-        return self._get_commit_tags(all_reachable=True)
-
-    def _get_commit_tags(self, all_reachable: bool = False) -> list[str]:
-        """
-        Return all of the tags associated with the current commit.
-
-        Note that we cannot simply run 'git describe SHA' here because that always only returns a
-        single entry rather than multiple which may not be of the required semver format that we may
-        have to filter further!
-
-        :param all_reachable: True to get all tags on the current commit and all commits preceding
-                              it. False to get the tags on the current commit only.
-        :return: a list of tag names
-        :raises GitError: if failed to fetch the tags on the Git repository
-        """
-        try:
-            if all_reachable:
-                # Get all the tags on the input commit and all that precede it.
-                # This is based on:
-                # https://github.com/golang/go/blob/0ac8739ad5394c3fe0420cf53232954fefb2418f/src/cmd/go/internal/modfetch/codehost/git.go#L659-L695
-                cmd = [
-                    "git",
-                    "for-each-ref",
-                    "--format",
-                    "%(refname:lstrip=2)",
-                    "refs/tags",
-                    "--merged",
-                    self._commit.hexsha,
-                ]
-            else:
-                # Get the tags that point to this commit
-                cmd = ["git", "tag", "--points-at", self._commit.hexsha]
-
-            tag_names = self._repo.git.execute(
-                cmd,
-                # these args are the defaults, but are required to let mypy know which override to match
-                # (the one that returns a string)
-                with_extended_output=False,
-                as_process=False,
-                stdout_as_string=True,
-            ).splitlines()
-        except GitError:
-            msg = f"Failed to get the tags associated with the reference {self._commit.hexsha}"
-            log.error(msg)
-            raise
-
-        return tag_names
-
-    def get_golang_version(
-        self,
-        module_name: str,
-        app_dir: RootedPath,
-    ) -> str:
-        """
-        Get the version of the Go module in the input Git repository in the same format as `go list`.
-
-        If commit doesn't point to a commit with a semantically versioned tag, a pseudo-version
-        will be returned.
-
-        :param module_name: the Go module's name
-        :param app_dir: the path to the module directory
-        :return: a version as `go list` would provide
-        """
-        if self._repo is None or self._commit is None:
-            return self._DUMMY_PSEUDO_VERSION
-
-        # If the module is version v2 or higher, the major version of the module is included as /vN at
-        # the end of the module path. If the module is version v0 or v1, the major version is omitted
-        # from the module path.
-        match = re.match(r"(?:.+/v)(?P<major_version>\d+)$", module_name)
-        module_major_version = int(match.group("major_version")) if match else None
-
-        # If no match, prefer v1.x.x tags but fallback to v0.x.x tags if both are present
-        major_versions_to_try = (
-            (module_major_version,) if module_major_version is not None else (1, 0)
-        )
-
-        if app_dir.path == app_dir.root:
-            subpath = None
-        else:
-            subpath = app_dir.relative_to(app_dir.root).as_posix()
-
-        tag_on_commit = self._get_highest_semver_tag_on_current_commit(
-            major_versions_to_try, subpath
-        )
-        if tag_on_commit:
-            return tag_on_commit
-
-        log.debug("No semantic version tag was found on the commit %s", self._commit.hexsha)
-        pseudo_version = self._get_highest_reachable_semver_tag(major_versions_to_try, subpath)
-        if pseudo_version:
-            return pseudo_version
-
-        log.debug("No valid semantic version tag was found")
-        # Fall-back to a vX.0.0-yyyymmddhhmmss-abcdefabcdef pseudo-version
-        return self._get_golang_pseudo_version(
-            module_major_version=module_major_version, subpath=subpath
-        )
-
-    def _get_highest_semver_tag_on_current_commit(
-        self, major_versions_to_try: tuple[int, ...], subpath: str | None
-    ) -> str | None:
-        """Return the highest semver tag on the current commit."""
-        for major_version in major_versions_to_try:
-            # Get the highest semantic version tag on the commit with a matching major version
-            tag_on_commit = self._get_highest_semver_tag(major_version, subpath=subpath)
-            if not tag_on_commit:
-                continue
-
-            log.debug(
-                "Using the semantic version tag of %s for commit %s",
-                tag_on_commit.name,
-                self._commit.hexsha,
-            )
-
-            # We want to preserve the version in the "v0.0.0" format, so the subpath is not needed
-            return (
-                tag_on_commit.name if not subpath else tag_on_commit.name.replace(f"{subpath}/", "")
-            )
-
-        return None
-
-    def _get_highest_reachable_semver_tag(
-        self, major_versions_to_try: tuple[int, ...], subpath: str | None
-    ) -> str | None:
-        """Return the pseudo-version using the highest reachable semver tag as a base."""
-        # This logic is based on:
-        # https://github.com/golang/go/blob/a23f9afd9899160b525dbc10d01045d9a3f072a0/src/cmd/go/internal/modfetch/coderepo.go#L511-L521
-        for major_version in major_versions_to_try:
-            # Get the highest semantic version tag before the commit with a matching major version
-            pseudo_base_tag = self._get_highest_semver_tag(
-                major_version, all_reachable=True, subpath=subpath
-            )
-            if not pseudo_base_tag:
-                continue
-
-            log.debug(
-                "Using the semantic version tag of %s as the pseudo-base for the commit %s",
-                pseudo_base_tag.name,
-                self._commit.hexsha,
-            )
-            pseudo_version = self._get_golang_pseudo_version(
-                pseudo_base_tag, major_version, subpath=subpath
-            )
-            log.debug(
-                "Using the pseudo-version %s for the commit %s", pseudo_version, self._commit.hexsha
-            )
-            return pseudo_version
-
-        return None
-
-    def _get_highest_semver_tag(
-        self,
-        major_version: int,
-        all_reachable: bool = False,
-        subpath: str | None = None,
-    ) -> git.Tag | None:
-        """
-        Get the highest semantic version tag related to the input commit.
-
-        :param major_version: the major version of the Go module as in the go.mod file to use as a
-            filter for major version tags
-        :param all_reachable: if False, the search is constrained to the input commit. If True,
-            then the search is constrained to the input commit and preceding commits.
-        :param subpath: path to the module, relative to the root repository folder
-        :return: the highest semantic version tag if one is found
-        """
-        tag_names = self._all_tags if all_reachable else self._commit_tags
-
-        # Keep only semantic version tags related to the path being processed
-        prefix = f"{subpath}/v" if subpath else "v"
-        filtered_tags = [tag_name for tag_name in tag_names if tag_name.startswith(prefix)]
-
-        not_semver_tag_msg = "%s is not a semantic version tag"
-        highest: dict[str, Any] | None = None
-
-        for tag_name in filtered_tags:
-            try:
-                semantic_version = self._get_semantic_version_from_tag(tag_name, subpath)
-            except ValueError:
-                log.debug(not_semver_tag_msg, tag_name)
-                continue
-
-            # If the major version of the semantic version tag doesn't match the Go module's major
-            # version, then ignore it
-            if semantic_version.major != major_version:
-                continue
-
-            if highest is None or semantic_version > highest["semver"]:
-                highest = {"tag": tag_name, "semver": semantic_version}
-
-        if highest:
-            return self._repo.tags[highest["tag"]]
-
-        return None
-
-    def _get_golang_pseudo_version(
-        self,
-        tag: git.Tag | None = None,
-        module_major_version: int | None = None,
-        subpath: str | None = None,
-    ) -> str:
-        """
-        Get the Go module's pseudo-version when a non-version commit is used.
-
-        For a description of the algorithm, see https://tip.golang.org/cmd/go/#hdr-Pseudo_versions.
-
-        :param tag: the highest semantic version tag with a matching major version before the
-            input commit. If this isn't specified, it is assumed there was no previous valid tag.
-        :param module_major_version: the Go module's major version as stated in its go.mod file. If
-            this and "tag" are not provided, 0 is assumed.
-        :param subpath: path to the module, relative to the root repository folder
-        :return: the Go module's pseudo-version as returned by `go list`
-        :rtype: str
-        """
-        # Use this instead of commit.committed_datetime so that the datetime object is UTC
-        committed_dt = datetime.fromtimestamp(self._commit.committed_date, timezone.utc)
-        commit_timestamp = committed_dt.strftime(r"%Y%m%d%H%M%S")
-        commit_hash = self._commit.hexsha[0:12]
-
-        # vX.0.0-yyyymmddhhmmss-abcdefabcdef is used when there is no earlier versioned commit with an
-        # appropriate major version before the target commit
-        if tag is None:
-            # If the major version isn't in the import path and there is not a versioned commit with the
-            # version of 1, the major version defaults to 0.
-            major = module_major_version if module_major_version is not None else 0
-            return f"v{major}.0.0-{commit_timestamp}-{commit_hash}"
-
-        tag_semantic_version = self._get_semantic_version_from_tag(tag.name, subpath)
-
-        # An example of a semantic version with a prerelease is v2.2.0-alpha
-        if tag_semantic_version.prerelease:
-            # vX.Y.Z-pre.0.yyyymmddhhmmss-abcdefabcdef is used when the most recent versioned commit
-            # before the target commit is vX.Y.Z-pre
-            version_seperator = "."
-            pseudo_semantic_version = tag_semantic_version
-        else:
-            # vX.Y.(Z+1)-0.yyyymmddhhmmss-abcdefabcdef is used when the most recent versioned commit
-            # before the target commit is vX.Y.Z
-            version_seperator = "-"
-            pseudo_semantic_version = tag_semantic_version.bump_patch()
-
-        return f"v{pseudo_semantic_version}{version_seperator}0.{commit_timestamp}-{commit_hash}"
-
-    @staticmethod
-    def _get_semantic_version_from_tag(
-        tag_name: str, subpath: str | None = None
-    ) -> semver.version.Version:
-        """
-        Parse a version tag to a semantic version.
-
-        A Go version follows the format "v0.0.0", but it needs to have the "v" removed in
-        order to be properly parsed by the semver library.
-
-        In case `subpath` is defined, it will be removed from the tag_name, e.g. `subpath/v0.1.0`
-        will be parsed as `0.1.0`.
-
-        :param tag_name: tag to be converted into a semver object
-        :param subpath: path to the module, relative to the root repository folder
-        """
-        if subpath:
-            semantic_version = tag_name.replace(f"{subpath}/v", "")
-        else:
-            semantic_version = tag_name[1:]
-
-        return semver.version.Version.parse(semantic_version)
-
-
-def _validate_local_replacements(modules: Iterable[ParsedModule], app_path: RootedPath) -> None:
-    """Check that local replacements point to paths within app_path."""
+def _validate_local_modules(
+    modules: Iterable[ParsedModule], app_path: RootedPath, go_work: GoWork | None = None
+) -> None:
+    """Check that local modules point to paths within the request source."""
     for module in modules:
-        if module.replace and module.replace.path.startswith("."):
-            app_path.join_within_root(module.replace.path)
+        _get_local_module_dir(module, app_path, go_work)
 
 
 def _parse_vendor(context_dir: RootedPath) -> Iterable[ParsedModule]:

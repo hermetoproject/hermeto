@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import json
 import os
 import textwrap
 from collections.abc import Iterator
@@ -9,10 +10,8 @@ from unittest import mock
 import git
 import pytest
 
-from hermeto.core.constants import Mode
 from hermeto.core.errors import (
-    FetchError,
-    NotAGitRepo,
+    PackageRejected,
     UnexpectedFormat,
 )
 from hermeto.core.models.input import Request
@@ -26,33 +25,30 @@ from hermeto.core.package_managers.gomod.go import (
     Go,
     GoWork,
 )
+from hermeto.core.package_managers.gomod.local import LocalModuleResolver, ResolvedLocalModule
 from hermeto.core.package_managers.gomod.main import (
     Module,
-    ModuleDict,
     ModuleID,
-    ModuleVersionResolver,
     Package,
     ParsedModule,
     ParsedOrigin,
     ParsedPackage,
     StandardPackage,
-    _create_main_module_from_parsed_data,
     _create_modules_from_parsed_data,
     _create_packages_from_parsed_data,
     _deduplicate_resolved_modules,
     _disable_telemetry,
+    _get_local_module_dir,
     _get_proxy_for_module,
-    _get_repository_name,
     _parse_go_sum,
+    _parse_main_modules,
     _parse_vendor,
-    _process_modules_json_stream,
     _resolve_gomod,
-    _validate_local_replacements,
+    _validate_local_modules,
     _vendor_change_list,
 )
 from hermeto.core.rooted_path import PathOutsideRoot, RootedPath
-from hermeto.core.scm import GitRepo, RepoID
-from hermeto.core.utils import GIT_PRISTINE_ENV
+from hermeto.core.scm import GitSourceLocation, RepoID
 from tests.common_utils import GIT_REF, write_file_tree
 
 GO_CMD_PATH = "/usr/bin/go"
@@ -117,13 +113,12 @@ def test_resolve_gomod_suspicious_symlinks(symlinked_file: str, gomod_request: R
     tmp_path = gomod_request.source_dir.path
     tmp_path.joinpath(symlinked_file).parent.mkdir(parents=True, exist_ok=True)
     tmp_path.joinpath(symlinked_file).symlink_to("/foo")
-    version_resolver = mock.Mock(spec=ModuleVersionResolver)
     go_work = mock.Mock(spec=GoWork)
 
     app_dir = gomod_request.source_dir
 
     with pytest.raises(PathOutsideRoot):
-        _resolve_gomod(app_dir, gomod_request, tmp_path, version_resolver, Go(), go_work)
+        _resolve_gomod(app_dir, gomod_request, tmp_path, Go(), go_work)
 
 
 @pytest.mark.parametrize(
@@ -208,16 +203,13 @@ def test_parse_broken_go_sum(rooted_tmp_path: RootedPath, caplog: pytest.LogCapt
                 }
                 """
             ),
-            (
-                {
-                    "Path": "github.com/my-org/simple-project",
-                    "Main": True,
-                    "Dir": "/home/my-projects/simple-project",
-                    "GoMod": "/home/my-projects/simple-project/go.mod",
-                    "GoVersion": "1.19",
-                },
-                [],
-            ),
+            [
+                ParsedModule(
+                    path="github.com/my-org/simple-project",
+                    main=True,
+                    dir="/home/my-projects/simple-project",
+                ),
+            ],
             id="no_workspaces",
         ),
         pytest.param(
@@ -245,68 +237,64 @@ def test_parse_broken_go_sum(rooted_tmp_path: RootedPath, caplog: pytest.LogCapt
                 }
                 """
             ),
-            (
-                {
-                    "Path": "github.com/my-org/project-with-workspaces",
-                    "Main": True,
-                    "Dir": "/home/my-projects/project-with-workspaces",
-                    "GoMod": "/home/my-projects/project-with-workspaces/go.mod",
-                    "GoVersion": "1.19",
-                },
-                [
-                    {
-                        "Path": "github.com/my-org/work",
-                        "Main": True,
-                        "Dir": "/home/my-projects/project-with-workspaces/work",
-                        "GoMod": "/home/my-projects/project-with-workspaces/work/go.mod",
-                    },
-                    {
-                        "Path": "github.com/my-org/space",
-                        "Main": True,
-                        "Dir": "/home/my-projects/project-with-workspaces/space",
-                        "GoMod": "/home/my-projects/project-with-workspaces/space/go.mod",
-                    },
-                ],
-            ),
+            [
+                ParsedModule(
+                    path="github.com/my-org/project-with-workspaces",
+                    main=True,
+                    dir="/home/my-projects/project-with-workspaces",
+                ),
+                ParsedModule(
+                    path="github.com/my-org/work",
+                    main=True,
+                    dir="/home/my-projects/project-with-workspaces/work",
+                ),
+                ParsedModule(
+                    path="github.com/my-org/space",
+                    main=True,
+                    dir="/home/my-projects/project-with-workspaces/space",
+                ),
+            ],
             id="with_workspaces",
         ),
     ),
 )
-def test_process_modules_json_stream(
-    project_path: str,
-    stream: str,
-    expected_modules: tuple[ModuleDict, list[ModuleDict]],
+def test_parse_main_modules(
+    project_path: str, stream: str, expected_modules: list[ParsedModule]
 ) -> None:
-    app_dir = RootedPath(project_path)
-    result = _process_modules_json_stream(app_dir, stream)
+    go = mock.Mock(spec=Go, return_value=stream)
 
-    assert result == expected_modules
+    assert _parse_main_modules(go, {}, RootedPath(project_path)) == expected_modules
+
+
+def test_parse_main_modules_rejects_module_outside_its_workspace(
+    rooted_tmp_path: RootedPath,
+) -> None:
+    # go.work lists only "member", so Go does not report the module in "not-a-member" at all
+    member_dir = rooted_tmp_path.join_within_root("member")
+    go = mock.Mock(
+        spec=Go,
+        return_value=json.dumps(
+            {"Path": "example.com/member", "Main": True, "Dir": str(member_dir)}
+        ),
+    )
+
+    with pytest.raises(PackageRejected):
+        _parse_main_modules(go, {}, rooted_tmp_path.join_within_root("not-a-member"))
 
 
 @pytest.mark.parametrize("has_workspaces", (False, True))
-@mock.patch("hermeto.core.package_managers.gomod.main.ModuleVersionResolver")
-@mock.patch("hermeto.core.package_managers.gomod.main.get_repo_id")
 def test_create_modules_from_parsed_data(
-    mock_get_repo_id: mock.Mock,
-    mock_version_resolver: mock.Mock,
     has_workspaces: bool,
     rooted_tmp_path: RootedPath,
 ) -> None:
     main_module_dir = rooted_tmp_path.join_within_root("target-module")
-    mock_version_resolver.get_golang_version.return_value = "v1.5.0"
 
-    mock_get_repo_id.return_value = None
+    source = GitSourceLocation(RepoID("https://github.com/org/repo.git", GIT_REF), rooted_tmp_path)
+    local_module_resolver = mock.Mock(spec=LocalModuleResolver)
+    local_module_resolver.resolve.return_value = ResolvedLocalModule("v1.5.0", source)
 
     go_work = None
-
-    main_module = Module(
-        name="github.com/my-org/my-repo/target-module",
-        version="v1.5.0",
-        original_name="github.com/my-org/my-repo/target-module",
-        real_path="github.com/my-org/my-repo/target-module",
-        main=True,
-        local_replace=False,
-    )
+    replacement_base = main_module_dir
 
     parsed_modules = [
         # simple module
@@ -353,28 +341,24 @@ def test_create_modules_from_parsed_data(
             name="golang.org/a/standard-module",
             version="v0.0.0-20190311183353-d8887717615a",
             original_name="golang.org/a/standard-module",
-            real_path="golang.org/a/standard-module",
         ),
         Module(
             name="github.com/another-org/useful-module",
             version="v2.0.0",
             original_name="github.com/a-neat-org/useful-module",
-            real_path="github.com/another-org/useful-module",
             missing_hash_in_file=Path("target-module/go.sum"),
         ),
         Module(
             name="github.com/some-org/this-other-module",
             version="v1.5.0",
             original_name="github.com/some-org/this-other-module",
-            real_path="github.com/my-org/my-repo/target-module/local-path",
-            local_replace=True,
+            source=source,
         ),
         Module(
             name="github.com/some-org/yet-another-module",
             version="v1.5.0",
             original_name="github.com/some-org/yet-another-module",
-            real_path="github.com/my-org/my-repo/sibling-path",
-            local_replace=True,
+            source=source,
         ),
     ]
 
@@ -383,49 +367,127 @@ def test_create_modules_from_parsed_data(
         go_work.__bool__.return_value = True
         go_work_path = rooted_tmp_path.join_within_root("workspace_dir/go.work")
         type(go_work).rooted_path = mock.PropertyMock(return_value=go_work_path)
+        replacement_base = rooted_tmp_path.join_within_root("workspace_dir")
         expect_modules[1] = Module(
             name="github.com/another-org/useful-module",
             version="v2.0.0",
             original_name="github.com/a-neat-org/useful-module",
-            real_path="github.com/another-org/useful-module",
             missing_hash_in_file=Path("workspace_dir/go.work.sum"),
         )
 
     modules = _create_modules_from_parsed_data(
-        main_module,
         main_module_dir,
         parsed_modules,
         modules_in_go_sum,
-        mock_version_resolver,
+        local_module_resolver,
         go_work,
     )
 
     assert modules == expect_modules
+    assert local_module_resolver.resolve.call_args_list == [
+        mock.call(
+            "github.com/some-org/this-other-module",
+            replacement_base.join_within_root("local-path"),
+        ),
+        mock.call(
+            "github.com/some-org/yet-another-module",
+            replacement_base.join_within_root("../sibling-path"),
+        ),
+    ]
 
 
-def test_module_to_component() -> None:
-    expected_component = Component(
-        name="github.com/another-org/nice-repo",
-        version="v0.0.1",
-        purl="pkg:golang/github.com/another-org/nice-repo@v0.0.1?type=module",
-        external_references=[
-            ExternalReference(
-                url="https://goproxy.corp.example.com",
-                type=PROXY_REF_TYPE,
-                comment=PROXY_COMMENT,
-            )
-        ],
-    )
+@pytest.mark.parametrize(
+    ("module", "expected_component"),
+    [
+        pytest.param(
+            Module(
+                name="github.com/another-org/nice-repo",
+                version="v0.0.1",
+                original_name="github.com/my-org/nice-repo",
+                proxy=["https://goproxy.corp.example.com"],
+            ),
+            Component(
+                name="github.com/another-org/nice-repo",
+                version="v0.0.1",
+                purl="pkg:golang/github.com/another-org/nice-repo@v0.0.1?type=module",
+                external_references=[
+                    ExternalReference(
+                        url="https://goproxy.corp.example.com",
+                        type=PROXY_REF_TYPE,
+                        comment=PROXY_COMMENT,
+                    )
+                ],
+            ),
+            id="proxied-dependency",
+        ),
+        pytest.param(
+            Module(
+                name="example.com/project",
+                version="v1.5.0",
+                original_name="example.com/project",
+                source=GitSourceLocation(
+                    RepoID("https://github.com/acme/project.git", GIT_REF),
+                    RootedPath("/source-repo"),
+                ),
+            ),
+            Component(
+                name="example.com/project",
+                version="v1.5.0",
+                purl=(
+                    "pkg:golang/example.com/project@v1.5.0?"
+                    f"type=module&vcs_url=git%2Bhttps://github.com/acme/project.git%40{GIT_REF}"
+                ),
+            ),
+            id="local-module-with-distinct-repository",
+        ),
+    ],
+)
+def test_module_to_component(module: Module, expected_component: Component) -> None:
+    assert module.to_component() == expected_component
 
-    component = Module(
-        name="github.com/another-org/nice-repo",
-        version="v0.0.1",
-        original_name="github.com/my-org/nice-repo",
-        real_path="github.com/another-org/nice-repo",
-        proxy=["https://goproxy.corp.example.com"],
-    ).to_component()
 
-    assert component == expected_component
+@pytest.mark.parametrize(
+    ("module", "relative_path", "expected_purl"),
+    [
+        pytest.param(
+            Module(
+                name="example.com/local-library",
+                version="v2.0.0",
+                original_name="example.com/local-library",
+                source=GitSourceLocation(
+                    RepoID("https://github.com/acme/application.git", GIT_REF),
+                    RootedPath("/source-repo"),
+                ),
+            ),
+            "",
+            (
+                "pkg:golang/example.com/local-library@v2.0.0?"
+                f"type=package&vcs_url=git%2Bhttps://github.com/acme/application.git%40{GIT_REF}"
+            ),
+            id="local-module-root-package",
+        ),
+        pytest.param(
+            Module(
+                name="example.com/local-library",
+                version="v2.0.0",
+                original_name="example.com/local-library",
+                source=GitSourceLocation(
+                    RepoID("https://github.com/acme/application.git", GIT_REF),
+                    RootedPath("/source-repo").join_within_root("local-library"),
+                ),
+            ),
+            "sub",
+            (
+                "pkg:golang/example.com/local-library/sub@v2.0.0?"
+                "type=package&vcs_url=git%2Bhttps://github.com/acme/application.git%40"
+                f"{GIT_REF}%23local-library/sub"
+            ),
+            id="local-subpackage",
+        ),
+    ],
+)
+def test_package_purl(module: Module, relative_path: str, expected_purl: str) -> None:
+    assert Package(relative_path=relative_path, module=module).purl == expected_purl
 
 
 @pytest.mark.parametrize(
@@ -466,26 +528,21 @@ def test_create_packages_from_parsed_data() -> None:
             name="github.com/my-org/my-repo",
             version="v1.5.0",
             original_name="github.com/my-org/my-repo",
-            real_path="github.com/my-org/my-repo",
-            main=True,
         ),
         Module(
             name="github.com/my-org/my-repo/child-module",
             version="v1.0.1",
             original_name="github.com/my-org/my-repo/child-module",
-            real_path="github.com/my-org/my-repo/child-module",
         ),
         Module(
             name="github.com/stretchr/testify",
             version="v1.7.1",
             original_name="github.com/stretchr/testify",
-            real_path="github.com/stretchr/testify",
         ),
         Module(
             name="github.com/release-engineering/retrodep/v2",
             version="v2.0.0",
             original_name="github.com/containerbuildsystem/retrodep/v2",
-            real_path="github.com/release-engineering/retrodep/v2",
         ),
     ]
 
@@ -526,7 +583,6 @@ def test_create_packages_from_parsed_data() -> None:
                 name="github.com/stretchr/testify",
                 version="v1.7.1",
                 original_name="github.com/stretchr/testify",
-                real_path="github.com/stretchr/testify",
             ),
         ),
         Package(
@@ -535,8 +591,6 @@ def test_create_packages_from_parsed_data() -> None:
                 name="github.com/my-org/my-repo",
                 version="v1.5.0",
                 original_name="github.com/my-org/my-repo",
-                real_path="github.com/my-org/my-repo",
-                main=True,
             ),
         ),
         Package(
@@ -545,7 +599,6 @@ def test_create_packages_from_parsed_data() -> None:
                 name="github.com/release-engineering/retrodep/v2",
                 version="v2.0.0",
                 original_name="github.com/containerbuildsystem/retrodep/v2",
-                real_path="github.com/release-engineering/retrodep/v2",
             ),
         ),
         Package(
@@ -554,7 +607,6 @@ def test_create_packages_from_parsed_data() -> None:
                 name="github.com/my-org/my-repo/child-module",
                 version="v1.0.1",
                 original_name="github.com/my-org/my-repo/child-module",
-                real_path="github.com/my-org/my-repo/child-module",
             ),
         ),
     ]
@@ -622,137 +674,6 @@ def test_deduplicate_resolved_modules() -> None:
     assert set(dedup_modules) == expect_dedup_modules
 
 
-@pytest.mark.parametrize(
-    "module_suffix, ref, expected, subpath",
-    (
-        # First commit with no tag
-        (
-            "",
-            "78510c591e2be635b010a52a7048b562bad855a3",
-            "v0.0.0-20191107200220-78510c591e2b",
-            None,
-        ),
-        # No prior tag at all
-        (
-            "",
-            "5a6e50a1f0e3ce42959d98b3c3a2619cb2516531",
-            "v0.0.0-20191107202433-5a6e50a1f0e3",
-            None,
-        ),
-        # Only a non-semver tag (v1)
-        (
-            "",
-            "7911d393ab186f8464884870fcd0213c36ecccaf",
-            "v0.0.0-20191107202444-7911d393ab18",
-            None,
-        ),
-        # Directly maps to a semver tag (v1.0.0)
-        ("", "d1b74311a7bf590843f3b58bf59ab047a6f771ae", "v1.0.0", None),
-        # One commit after a semver tag (v1.0.0)
-        (
-            "",
-            "e92462c73bbaa21540f7385e90cb08749091b66f",
-            "v1.0.1-0.20191107202936-e92462c73bba",
-            None,
-        ),
-        # A semver tag (v2.0.0) without the corresponding go.mod bump, which happens after a v1.0.0
-        # semver tag
-        (
-            "",
-            "61fe6324077c795fc81b602ee27decdf4a4cf908",
-            "v1.0.1-0.20191107202953-61fe6324077c",
-            None,
-        ),
-        # A semver tag (v2.1.0) after the go.mod file was bumped
-        ("/v2", "39006a0b5b0654a299cc43f71e0dc1aa50c2bc72", "v2.1.0", None),
-        # A pre-release semver tag (v2.2.0-alpha)
-        ("/v2", "0b3468852566617379215319c0f4dfe7f5948a8f", "v2.2.0-alpha", None),
-        # Two commits after a pre-release semver tag (v2.2.0-alpha)
-        (
-            "/v2",
-            "863073fae6efd5e04bb972a05db0b0706ec8276e",
-            "v2.2.0-alpha.0.20191107204050-863073fae6ef",
-            None,
-        ),
-        # Directly maps to a semver non-annotated tag (v2.2.0)
-        ("/v2", "709b220511038f443fe1b26ac09c3e6c06c9f7c7", "v2.2.0", None),
-        # A non-semver tag (random-tag)
-        (
-            "/v2",
-            "37cea8ddd9e6b6b81c7cfbc3223ce243c078388a",
-            "v2.2.1-0.20191107204245-37cea8ddd9e6",
-            None,
-        ),
-        # The go.mod file is bumped but there is no versioned commit
-        (
-            "/v2",
-            "6c7249e8c989852f2a0ee0900378d55d8e1d7fe0",
-            "v2.0.0-20191108212303-6c7249e8c989",
-            None,
-        ),
-        # Three semver annotated tags on the same commit
-        ("/v2", "a77e08ced4d6ae7d9255a1a2e85bd3a388e61181", "v2.2.5", None),
-        # A non-annotated semver tag and an annotated semver tag
-        ("/v2", "bf2707576336626c8bbe4955dadf1916225a6a60", "v2.3.3", None),
-        # Two non-annotated semver tags
-        ("/v2", "729d0e6d60317bae10a71fcfc81af69a0f6c07be", "v2.4.1", None),
-        # Two semver tags, with one having the wrong major version and the other with the correct
-        # major version
-        ("/v2", "3decd63971ed53a5b7ff7b2ca1e75f3915e99cf2", "v2.5.0", None),
-        # A semver tag that is incorrectly lower then the preceding semver tag
-        ("/v2", "0dd249ad59176fee9b5451c2f91cc859e5ddbf45", "v2.0.1", None),
-        # A commit after the incorrect lower semver tag
-        (
-            "/v2",
-            "2883f3ddbbc811b112ff1fe51ba2ee7596ddbf24",
-            "v2.5.1-0.20191118190931-2883f3ddbbc8",
-            None,
-        ),
-        # Newest semver tag is applied to a submodule, but the root module is being processed
-        (
-            "/v2",
-            "f3ee3a4a394fb44b055ed5710b8145e6e98c0d55",
-            "v2.5.1-0.20211209210936-f3ee3a4a394f",
-            None,
-        ),
-        # Submodule has a semver tag applied to it
-        ("/v2", "f3ee3a4a394fb44b055ed5710b8145e6e98c0d55", "v2.5.1", "submodule"),
-        # A commit after a submodule tag
-        (
-            "/v2",
-            "cc6c9f554c0982786ff9e077c2b37c178e46828c",
-            "v2.5.2-0.20211223131312-cc6c9f554c09",
-            "submodule",
-        ),
-        # A commit with multiple tags in different submodules
-        ("/v2", "5401bdd8a8ebfcccd2eea9451d407a5fdae6fc76", "v2.5.3", "submodule"),
-        # Malformed semver tag, root module being processed
-        ("/v2", "4a481f0bae82adef3ea6eae3d167af6e74499cb2", "v2.6.0", None),
-        # Malformed semver tag, submodule being processed
-        ("/v2", "4a481f0bae82adef3ea6eae3d167af6e74499cb2", "v2.6.0", "submodule"),
-    ),
-)
-def test_get_golang_version(
-    golang_repo_path: Path,
-    module_suffix: str,
-    ref: str,
-    expected: str,
-    subpath: str | None,
-) -> None:
-    module_name = f"github.com/mprahl/test-golang-pseudo-versions{module_suffix}"
-
-    module_dir = RootedPath(golang_repo_path)
-    repo = GitRepo(golang_repo_path)
-    repo.git.checkout(ref)
-    version_resolver = ModuleVersionResolver(repo, repo.commit(ref))
-
-    if subpath:
-        module_dir = module_dir.join_within_root(subpath)
-
-    version = version_resolver.get_golang_version(module_name, module_dir)
-    assert version == expected
-
-
 def test_validate_local_replacements(tmpdir: Path) -> None:
     app_path = RootedPath(tmpdir).join_within_root("subpath")
 
@@ -765,7 +686,7 @@ def test_validate_local_replacements(tmpdir: Path) -> None:
         ),
     ]
 
-    _validate_local_replacements(modules, app_path)
+    _validate_local_modules(modules, app_path)
 
 
 def test_invalid_local_replacements(tmpdir: Path) -> None:
@@ -778,7 +699,56 @@ def test_invalid_local_replacements(tmpdir: Path) -> None:
     ]
 
     with pytest.raises(PathOutsideRoot):
-        _validate_local_replacements(modules, app_path)
+        _validate_local_modules(modules, app_path)
+
+
+class TestGetLocalModuleDir:
+    def test_main_module(self, rooted_tmp_path: RootedPath) -> None:
+        app_dir = rooted_tmp_path.join_within_root("workspace/app")
+        module_dir = rooted_tmp_path.join_within_root("elsewhere/member")
+        module = ParsedModule(path="example.com/member", main=True, dir=str(module_dir))
+
+        assert _get_local_module_dir(module, app_dir, None) == module_dir
+
+    def test_local_replacement_uses_go_dir(self, rooted_tmp_path: RootedPath) -> None:
+        app_dir = rooted_tmp_path.join_within_root("workspace/app")
+        go_work = GoWork(rooted_tmp_path.join_within_root("workspace/go.work"), {})
+        replacement_dir = rooted_tmp_path.join_within_root("elsewhere/foo")
+        module = ParsedModule(
+            path="example.org/foo",
+            replace=ParsedModule(path="./foo", dir=str(replacement_dir)),
+        )
+
+        assert _get_local_module_dir(module, app_dir, go_work) == replacement_dir
+
+    def test_vendored_local_replacement_in_workspace(self, rooted_tmp_path: RootedPath) -> None:
+        app_dir = rooted_tmp_path.join_within_root("workspace/app")
+        go_work = GoWork(rooted_tmp_path.join_within_root("workspace/go.work"), {})
+        module = ParsedModule(path="example.org/foo", replace=ParsedModule(path="../foo"))
+
+        local_dir = _get_local_module_dir(module, app_dir, go_work)
+
+        assert local_dir == rooted_tmp_path.join_within_root("foo")
+
+    @pytest.mark.parametrize(
+        "module",
+        [
+            pytest.param(
+                ParsedModule(path="example.org/foo", version="v1.0.0"),
+                id="downloaded-module",
+            ),
+            pytest.param(
+                ParsedModule(
+                    path="example.org/foo",
+                    version="v1.0.0",
+                    replace=ParsedModule(path="example.org/bar", version="v1.2.3"),
+                ),
+                id="versioned-replacement",
+            ),
+        ],
+    )
+    def test_non_local_module(self, module: ParsedModule, rooted_tmp_path: RootedPath) -> None:
+        assert _get_local_module_dir(module, rooted_tmp_path, None) is None
 
 
 @pytest.mark.parametrize(
@@ -904,149 +874,6 @@ def test_vendor_changed(
 
     # The _vendor_change_list function should reset the `git add` => added files should not be tracked
     assert not repo.git.diff("--diff-filter", DIFF_ADDED)
-
-
-@pytest.mark.parametrize(
-    "input_url",
-    (
-        "ssh://github.com/hermetoproject/integration-tests",
-        "ssh://username@github.com/hermetoproject/integration-tests",
-        "github.com:hermetoproject/integration-tests.git",
-        "username@github.com:hermetoproject/integration-tests.git/",
-        "https://github.com/hermetoproject/integration-tests",
-        "https://github.com/hermetoproject/integration-tests.git",
-        "https://github.com/hermetoproject/integration-tests.git/",
-    ),
-)
-@mock.patch("hermeto.core.scm.GitRepo")
-def test_get_repository_name(mock_git_repo: Any, input_url: str) -> None:
-    expected_url = "github.com/hermetoproject/integration-tests"
-
-    mocked_repo = mock.Mock()
-    mocked_repo.remote.return_value.url = input_url
-    mocked_repo.head.commit.hexsha = GIT_REF
-    mock_git_repo.return_value = mocked_repo
-
-    resolved_url = _get_repository_name(RootedPath("/my-folder/cloned-repo"))
-
-    assert resolved_url == expected_url
-
-
-@mock.patch("hermeto.core.package_managers.gomod.main.get_repo_id")
-@mock.patch("hermeto.core.package_managers.gomod.main.get_config")
-def test_get_repository_name_permissive_mode(
-    mock_get_config: mock.Mock,
-    mock_get_repo_id: mock.Mock,
-    rooted_tmp_path: RootedPath,
-) -> None:
-    """Test that _get_repository_name returns None in PERMISSIVE mode when not a git repo."""
-    mock_get_repo_id.side_effect = NotAGitRepo("Not a git repo", solution="N/A")
-    mock_get_config.return_value.mode = Mode.PERMISSIVE
-
-    result = _get_repository_name(rooted_tmp_path)
-
-    assert result is None
-
-
-@mock.patch("hermeto.core.package_managers.gomod.main.get_repo_id")
-@mock.patch("hermeto.core.package_managers.gomod.main.get_config")
-def test_get_repository_name_strict_mode_raises_without_git_repo(
-    mock_get_config: mock.Mock,
-    mock_get_repo_id: mock.Mock,
-    rooted_tmp_path: RootedPath,
-) -> None:
-    """Test that _get_repository_name re-raises NotAGitRepo in STRICT mode."""
-    mock_get_repo_id.side_effect = NotAGitRepo("Not a git repo", solution="N/A")
-    mock_get_config.return_value.mode = Mode.STRICT
-
-    with pytest.raises(NotAGitRepo):
-        _get_repository_name(rooted_tmp_path)
-
-
-@mock.patch("hermeto.core.package_managers.gomod.main.get_repo_id")
-@mock.patch("hermeto.core.package_managers.gomod.main.get_config")
-def test_get_repository_name_permissive_mode_with_git_repo(
-    mock_get_config: mock.Mock,
-    mock_get_repo_id: mock.Mock,
-    rooted_tmp_path_repo: RootedPath,
-) -> None:
-    """Test that _get_repository_name returns repo name in PERMISSIVE mode when git repo is available."""
-    repo = git.Repo(rooted_tmp_path_repo)
-    repo.create_remote("origin", "https://github.com/org/repo.git")
-
-    repo_id = RepoID("https://github.com/org/repo.git", repo.head.commit.hexsha)
-    mock_get_repo_id.return_value = repo_id
-    mock_get_config.return_value.mode = Mode.PERMISSIVE
-
-    result = _get_repository_name(rooted_tmp_path_repo)
-
-    assert result == "github.com/org/repo"
-
-
-def test_create_main_module_from_parsed_data_repo_name_none(
-    rooted_tmp_path: RootedPath,
-) -> None:
-    """PERMISSIVE mode without a git repo: resolved_path falls back to the module path."""
-    parsed_main_module = ParsedModule(path="example.com/org/myapp", version="v1.2.3")
-    main_module_dir = rooted_tmp_path  # subpath_from_root == "."
-
-    module = _create_main_module_from_parsed_data(
-        main_module_dir=main_module_dir,
-        repo_name=None,
-        parsed_main_module=parsed_main_module,
-    )
-
-    assert module.real_path == "example.com/org/myapp"
-    assert module.name == "example.com/org/myapp"
-    assert module.version == "v1.2.3"
-
-
-@pytest.fixture
-def repo_remote_with_tag(rooted_tmp_path: RootedPath) -> tuple[RootedPath, RootedPath]:
-    """
-    Return the Paths to two Repos, with the first configured as the remote of the second.
-
-    There are different git tags applied to the first and second commits of the README file
-    """
-    local_repo_path = rooted_tmp_path.join_within_root("local")
-    remote_repo_path = rooted_tmp_path.join_within_root("remote")
-    readme_file_path = remote_repo_path.join_within_root("README.md")
-
-    local_repo_path.path.mkdir()
-    remote_repo_path.path.mkdir()
-    remote_repo = git.Repo.init(remote_repo_path)
-
-    with open(readme_file_path, "wb"):
-        pass
-    remote_repo.index.add([readme_file_path])
-    initial_commit = remote_repo.index.commit("Add README")
-
-    with open(readme_file_path, "w") as f:
-        f.write("This is a README")
-    remote_repo.index.add([readme_file_path])
-    remote_repo.index.commit("Update README")
-
-    git.Repo.clone_from(remote_repo_path, local_repo_path)
-
-    remote_repo.create_tag("v1.0.0", ref=initial_commit, env=GIT_PRISTINE_ENV)
-    remote_repo.create_tag("v2.0.0", env=GIT_PRISTINE_ENV)
-
-    return remote_repo_path, local_repo_path
-
-
-def test_fetch_tags(repo_remote_with_tag: tuple[RootedPath, RootedPath]) -> None:
-    _, local_repo_path = repo_remote_with_tag
-    assert git.Repo(local_repo_path).tags == []
-    version_resolver = ModuleVersionResolver.from_repo_path(local_repo_path)
-    assert version_resolver._commit_tags == ["v2.0.0"]
-    assert version_resolver._all_tags == ["v1.0.0", "v2.0.0"]
-
-
-def test_fetch_tags_fail(repo_remote_with_tag: tuple[RootedPath, RootedPath]) -> None:
-    # The remote_repo itself has no remote configured, so will fail when fetching tags
-    remote_repo_path, _ = repo_remote_with_tag
-    with pytest.raises(FetchError):
-        ModuleVersionResolver.from_repo_path(remote_repo_path)
 
 
 @pytest.mark.parametrize(
