@@ -3,10 +3,11 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
-from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound
+from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound, UnsupportedFeature
 from hermeto.core.package_managers.nuget.models import NuGetPackage
 from hermeto.core.rooted_path import RootedPath
 
+SUPPORTED_LOCKFILE_VERSIONS = frozenset({1, 2})
 REGENERATE_LOCKFILE_SOLUTION = "Regenerate the lockfile with `dotnet restore --use-lock-file`."
 
 # Target framework moniker, such as net8.0
@@ -20,6 +21,25 @@ PackageId = Annotated[str, StringConstraints(pattern=r"^\w+([.-]\w+)*$", max_len
 class _LockedPackage(BaseModel):
     resolved: str
     content_hash: str = Field(alias="contentHash")
+
+
+# Validated before the rest, other versions may have a different layout
+class _LockfileHeader(BaseModel):
+    version: int
+
+
+def _check_version_is_supported(version: int, lockfile_path: RootedPath) -> None:
+    if version in SUPPORTED_LOCKFILE_VERSIONS:
+        return
+
+    raise UnsupportedFeature(
+        f"{lockfile_path.path}: lockfile version {version} is unsupported, "
+        f"supported versions: {sorted(SUPPORTED_LOCKFILE_VERSIONS)}",
+        solution=(
+            "Use one of the supported lockfile versions. If you need a newer one, "
+            "please report your interest to the maintainers."
+        ),
+    )
 
 
 class NuGetLockfile(BaseModel):
@@ -42,8 +62,12 @@ class NuGetLockfile(BaseModel):
                 ),
             )
 
+        content = lockfile_path.path.read_bytes()
         try:
-            return cls.model_validate_json(lockfile_path.path.read_bytes())
+            header = _LockfileHeader.model_validate_json(content)
+            _check_version_is_supported(header.version, lockfile_path)
+
+            return cls.model_validate_json(content)
         except ValidationError as e:
             error = e.errors()[0]
             location = " -> ".join(map(str, error["loc"]))

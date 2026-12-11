@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound
+from hermeto.core.errors import InvalidLockfileFormat, LockfileNotFound, UnsupportedFeature
 from hermeto.core.package_managers.nuget.lockfile import NuGetLockfile
 from hermeto.core.package_managers.nuget.models import NuGetPackage
 from hermeto.core.rooted_path import RootedPath
@@ -29,6 +29,23 @@ def test_from_dir_not_a_json_object(rooted_tmp_path: RootedPath) -> None:
     _write_lockfile(rooted_tmp_path, [])
 
     with pytest.raises(InvalidLockfileFormat):
+        NuGetLockfile.from_dir(rooted_tmp_path)
+
+
+def test_from_dir_missing_version(rooted_tmp_path: RootedPath) -> None:
+    _write_lockfile(rooted_tmp_path, {"dependencies": {}})
+
+    with pytest.raises(InvalidLockfileFormat):
+        NuGetLockfile.from_dir(rooted_tmp_path)
+
+
+def test_from_dir_unsupported_version(rooted_tmp_path: RootedPath) -> None:
+    _write_lockfile(
+        rooted_tmp_path,
+        {"version": 3, "net8.0": {"framework": "net8.0", "dependencies": {}}},
+    )
+
+    with pytest.raises(UnsupportedFeature):
         NuGetLockfile.from_dir(rooted_tmp_path)
 
 
