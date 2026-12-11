@@ -5,7 +5,7 @@ from hermeto.core.errors import ChecksumVerificationFailed
 from hermeto.core.models.input import Request
 from hermeto.core.models.output import ProjectFile, RequestOutput
 from hermeto.core.models.sbom import Annotation, create_backend_annotation
-from hermeto.core.package_managers.nuget.config import hermetic_nuget_config
+from hermeto.core.package_managers.nuget.config import hermetic_environment, hermetic_nuget_config
 from hermeto.core.package_managers.nuget.content_hash import content_hash
 from hermeto.core.package_managers.nuget.feed import V3Feed
 from hermeto.core.package_managers.nuget.lockfile import Lockfile
@@ -45,7 +45,10 @@ def fetch_nuget_source(request: Request) -> RequestOutput:
         annotations.append(backend_annotation)
 
     return RequestOutput.from_obj_list(
-        components=components, project_files=project_files, annotations=annotations
+        components=components,
+        environment_variables=hermetic_environment(),
+        project_files=project_files,
+        annotations=annotations,
     )
 
 

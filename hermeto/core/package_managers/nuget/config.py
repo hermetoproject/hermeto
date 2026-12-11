@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-from hermeto.core.models.output import ProjectFile
+from hermeto.core.models.output import EnvironmentVariable, ProjectFile
 from hermeto.core.rooted_path import RootedPath
 
 # NuGet reads a single config per directory, and nuget.config is the first name it tries, so the
@@ -33,8 +33,21 @@ HERMETIC_NUGET_CONFIG = """\
 </configuration>
 """
 
+# NuGet prefers packages in its global packages folder over package sources, point it to an empty
+# directory. RestorePackagesPath is set too, because a project can set it to override NUGET_PACKAGES.
+# https://learn.microsoft.com/en-us/nuget/consume-packages/managing-the-global-packages-and-cache-folders
+GLOBAL_PACKAGES_FOLDER = "${output_dir}/deps/nuget/.global-packages/"
+
 
 def hermetic_nuget_config(project_dir: RootedPath) -> ProjectFile:
     """Return a nuget.config that makes the project restore only the prefetched packages."""
     config_path = project_dir.join_within_root(NUGET_CONFIG_NAME)
     return ProjectFile(abspath=config_path.path, template=HERMETIC_NUGET_CONFIG)
+
+
+def hermetic_environment() -> list[EnvironmentVariable]:
+    """Return environment variables that make NuGet ignore packages of the build environment."""
+    return [
+        EnvironmentVariable(name="NUGET_PACKAGES", value=GLOBAL_PACKAGES_FOLDER),
+        EnvironmentVariable(name="RestorePackagesPath", value=GLOBAL_PACKAGES_FOLDER),
+    ]
