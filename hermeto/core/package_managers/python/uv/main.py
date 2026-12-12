@@ -110,7 +110,7 @@ def fetch_uv_source(request: Request) -> RequestOutput:
         if resolution_result.rewritten_lockfile is not None:
             project_files.append(resolution_result.rewritten_lockfile)
 
-    if backend_annotation := create_backend_annotation(components, "x-uv"):
+    if backend_annotation := create_backend_annotation(components, "uv"):
         annotations.append(backend_annotation)
 
     environment_variables = _generate_environment_variables(has_binary_filter)
