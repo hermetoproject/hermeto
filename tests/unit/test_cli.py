@@ -208,26 +208,29 @@ class TestTopLevelOpts:
     @pytest.mark.parametrize(
         "file_create, file, file_text, error_expectation, expected_error",
         [
-            (
+            pytest.param(
                 True,
                 "config.yaml",
                 "goproxy_url",
                 "Error: InvalidInput: 1 validation error in Hermeto configuration:\n: Input should be a valid dictionary or instance of Config",
                 ExitError.ERR_INVALID_INPUT,
+                id="not_a_mapping",
             ),
-            (
+            pytest.param(
                 True,
                 "config.yaml",
                 "non_existing_option: True",
                 "Error: InvalidInput: 1 validation error in Hermeto configuration:\nnon_existing_option: Extra inputs are not permitted\n",
                 ExitError.ERR_INVALID_INPUT,
+                id="unknown_option",
             ),
-            (
+            pytest.param(
                 False,
                 "config.yaml",
                 "",
                 "Invalid value for '--config-file': File 'config.yaml' does not exist.",
                 ExitError.ERR_USAGE,
+                id="missing_file",
             ),
         ],
     )
@@ -435,21 +438,25 @@ class TestFetchDeps:
     @pytest.mark.parametrize(
         "path_args, expect_error",
         [
-            (
+            pytest.param(
                 ["--source=no-such-dir"],
                 "'--source': Directory 'no-such-dir' does not exist",
+                id="source_does_not_exist",
             ),
-            (
+            pytest.param(
                 ["--source=/no-such-dir"],
                 "'--source': Directory '/no-such-dir' does not exist",
+                id="source_absolute_does_not_exist",
             ),
-            (
+            pytest.param(
                 ["--source=not-a-directory"],
                 "'--source': Directory 'not-a-directory' is a file",
+                id="source_is_a_file",
             ),
-            (
+            pytest.param(
                 ["--output=not-a-directory"],
                 "'--output': Directory 'not-a-directory' is a file",
+                id="output_is_a_file",
             ),
         ],
     )
