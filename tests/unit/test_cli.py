@@ -345,6 +345,22 @@ class TestConfig:
         assert_line_contains(result.output, "proxy_login", "[env]")
 
     @pytest.mark.usefixtures("_clean_hermeto_env")
+    def test_diff_with_invalid_config_shows_only_changed_values(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """--diff with an invalid config lists only modified fields, incl. invalid ones."""
+        monkeypatch.setenv("HERMETO_RUNTIME__CONCURRENCY_LIMIT", "foobar")
+
+        config_file.config = None
+        result = runner.invoke(app, ["config", "--diff"])
+        config_file.config = None
+
+        assert result.exit_code == 0, result.output
+        assert "configuration is invalid" in result.output.lower()
+        assert_line_contains(result.output, "concurrency_limit: foobar", "default: 5")
+        assert_line_contains(result.output, "concurrency_limit: foobar", "[env]")
+
+    @pytest.mark.usefixtures("_clean_hermeto_env")
     def test_raw_still_masks_when_config_invalid(self) -> None:
         """--raw must not reveal SecretStr or unknown values when config is invalid.
 
