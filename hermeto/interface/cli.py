@@ -325,13 +325,11 @@ def config(
             err=True,
         )
 
-    if diff and not validation_error:
+    if diff:
+        # The invalid-config fallback is diffable
         config_diff = get_config_diff(effective, defaults)
         print(format_diff_output(config_diff, source_map=sm))
     else:
-        # When config is invalid, a diff against defaults is meaningless
-        # (all masked values would appear as changed); show the full annotated
-        # field list so the source annotations are still useful.
         print(format_yaml_output(effective, defaults, source_map=sm))
 
 
