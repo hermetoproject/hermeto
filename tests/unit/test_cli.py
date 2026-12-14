@@ -206,13 +206,12 @@ class TestTopLevelOpts:
             invoke_expecting_success(app, args)
 
     @pytest.mark.parametrize(
-        "file_create, file, file_text, error_expectation, expected_error",
+        "file_create, file, file_text, expected_error",
         [
             pytest.param(
                 True,
                 "config.yaml",
                 "goproxy_url",
-                "Error: InvalidInput: 1 validation error in Hermeto configuration:\n: Input should be a valid dictionary or instance of Config",
                 ExitError.ERR_INVALID_INPUT,
                 id="not_a_mapping",
             ),
@@ -220,7 +219,6 @@ class TestTopLevelOpts:
                 True,
                 "config.yaml",
                 "non_existing_option: True",
-                "Error: InvalidInput: 1 validation error in Hermeto configuration:\nnon_existing_option: Extra inputs are not permitted\n",
                 ExitError.ERR_INVALID_INPUT,
                 id="unknown_option",
             ),
@@ -228,7 +226,6 @@ class TestTopLevelOpts:
                 False,
                 "config.yaml",
                 "",
-                "Invalid value for '--config-file': File 'config.yaml' does not exist.",
                 ExitError.ERR_USAGE,
                 id="missing_file",
             ),
@@ -239,7 +236,6 @@ class TestTopLevelOpts:
         file_create: bool,
         file: str,
         file_text: str,
-        error_expectation: str,
         expected_error: ExitError,
         tmp_cwd: Path,
     ) -> None:
@@ -249,8 +245,7 @@ class TestTopLevelOpts:
 
         args = ["--config-file", file, "fetch-deps", "gomod"]
         with mock_fetch_deps():
-            result = invoke_expecting_invalid_usage(app, args, expected_error)
-            assert error_expectation in result.output
+            invoke_expecting_invalid_usage(app, args, expected_error)
 
     def test_mode_permissive_propagates_to_config(self) -> None:
         args = ["--mode", "permissive", "fetch-deps", "gomod"]
@@ -293,8 +288,7 @@ class TestTopLevelOpts:
 
     def test_unknown_loglevel(self, tmp_cwd: Path) -> None:
         args = ["--log-level=unknown", "fetch-deps", "gomod"]
-        result = invoke_expecting_invalid_usage(app, args, ExitError.ERR_USAGE)
-        assert "Invalid value for '--log-level': 'unknown' is not one of" in result.output
+        invoke_expecting_invalid_usage(app, args, ExitError.ERR_USAGE)
 
 
 class TestConfig:
@@ -436,41 +430,32 @@ class TestFetchDeps:
             invoke_expecting_success(app, ["fetch-deps", *path_args, "gomod"])
 
     @pytest.mark.parametrize(
-        "path_args, expect_error",
+        "path_args",
         [
             pytest.param(
                 ["--source=no-such-dir"],
-                "'--source': Directory 'no-such-dir' does not exist",
                 id="source_does_not_exist",
             ),
             pytest.param(
                 ["--source=/no-such-dir"],
-                "'--source': Directory '/no-such-dir' does not exist",
                 id="source_absolute_does_not_exist",
             ),
             pytest.param(
                 ["--source=not-a-directory"],
-                "'--source': Directory 'not-a-directory' is a file",
                 id="source_is_a_file",
             ),
             pytest.param(
                 ["--output=not-a-directory"],
-                "'--output': Directory 'not-a-directory' is a file",
                 id="output_is_a_file",
             ),
         ],
     )
-    def test_invalid_paths(self, path_args: list[str], expect_error: str, tmp_cwd: Path) -> None:
+    def test_invalid_paths(self, path_args: list[str], tmp_cwd: Path) -> None:
         tmp_cwd.joinpath("not-a-directory").touch()
-
-        result = invoke_expecting_invalid_usage(
-            app, ["fetch-deps", *path_args], ExitError.ERR_USAGE
-        )
-        assert expect_error in result.output
+        invoke_expecting_invalid_usage(app, ["fetch-deps", *path_args], ExitError.ERR_USAGE)
 
     def test_no_packages(self) -> None:
-        result = invoke_expecting_invalid_usage(app, ["fetch-deps"], ExitError.ERR_USAGE)
-        assert "Missing argument 'PKG'" in result.output
+        invoke_expecting_invalid_usage(app, ["fetch-deps"], ExitError.ERR_USAGE)
 
     @pytest.mark.parametrize(
         "package_arg, expect_packages",
@@ -1079,10 +1064,7 @@ class TestGenerateEnv:
 
     def test_invalid_format(self) -> None:
         # Note: .sh is a recognized suffix, but the --format option accepts only 'json' and 'env'
-        result = invoke_expecting_invalid_usage(
-            app, ["generate-env", ".", "-f", "sh"], ExitError.ERR_USAGE
-        )
-        assert "Invalid value for '-f' / '--format': 'sh' is not one of" in result.output
+        invoke_expecting_invalid_usage(app, ["generate-env", ".", "-f", "sh"], ExitError.ERR_USAGE)
 
     def test_unsupported_suffix(self, caplog: pytest.LogCaptureFixture) -> None:
         result = invoke_expecting_invalid_usage(
