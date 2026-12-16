@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import logging
-import re
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, Literal, Self, TypeVar, Union
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Pattern, Self, TypeVar, Union
 
 import pydantic
 from more_itertools import unique_everseen
@@ -206,7 +205,7 @@ class PythonBinaryFilters(BinaryModeOptions):
                         py_impl='cp', abi=':all:', platform=None)
     >>> PythonBinaryFilters(platform="^l.*x$")                 # doctest: +NORMALIZE_WHITESPACE
     PythonBinaryFilters(packages=':all:', arch='x86_64', os='linux', py_version=None,
-                        py_impl='cp', abi=':all:', platform='^l.*x$')
+                        py_impl='cp', abi=':all:', platform=re.compile('^l.*x$'))
     >>> PythonBinaryFilters(platform=")")                      # doctest: +IGNORE_EXCEPTION_DETAIL
     Traceback (most recent call last):
     ...
@@ -219,7 +218,7 @@ class PythonBinaryFilters(BinaryModeOptions):
     py_version: int | None = None
     py_impl: BinaryFilterStr = "cp"
     abi: BinaryFilterStr = BINARY_FILTER_ALL
-    platform: str | None = None
+    platform: Pattern | None = None
 
     @pydantic.field_validator("packages")
     @classmethod
@@ -259,19 +258,6 @@ class PythonBinaryFilters(BinaryModeOptions):
             )
 
         return self
-
-    @pydantic.field_validator("platform")
-    @classmethod
-    def _validate_platform(cls, value: str | None) -> str | None:
-        if value is None:
-            return value
-
-        try:
-            re.compile(value)
-        except re.error as e:
-            raise ValueError(f"Invalid platform regex: {value}") from e
-
-        return value
 
 
 class PipBinaryFilters(PythonBinaryFilters):
