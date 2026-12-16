@@ -328,7 +328,10 @@ def config(
     if diff:
         # The invalid-config fallback is diffable
         config_diff = get_config_diff(effective, defaults)
-        print(format_diff_output(config_diff, source_map=sm))
+        if validation_error and not config_diff:
+            print("# Diff unavailable because the invalid configuration could not be read.")
+        else:
+            print(format_diff_output(config_diff, source_map=sm))
     else:
         print(format_yaml_output(effective, defaults, source_map=sm))
 

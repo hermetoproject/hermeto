@@ -361,6 +361,26 @@ class TestConfig:
         assert_line_contains(result.output, "concurrency_limit: foobar", "[env]")
 
     @pytest.mark.usefixtures("_clean_hermeto_env")
+    def test_diff_with_unreadable_config_does_not_report_defaults(
+        self, tmp_cwd: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """--diff reports when malformed YAML prevents a meaningful comparison."""
+        config_path = tmp_cwd / "hermeto.yaml"
+        config_path.write_text("http: [")
+        monkeypatch.setattr("hermeto.core.config.CONFIG_FILE_PATHS", [str(config_path)])
+
+        config_file.config = None
+        result = runner.invoke(app, ["config", "--diff"])
+        config_file.config = None
+
+        assert result.exit_code == 0, result.output
+        assert "configuration is invalid" in result.output.lower()
+        assert (
+            "# Diff unavailable because the invalid configuration could not be read."
+            in result.output
+        )
+
+    @pytest.mark.usefixtures("_clean_hermeto_env")
     def test_raw_still_masks_when_config_invalid(self) -> None:
         """--raw must not reveal SecretStr or unknown values when config is invalid.
 
