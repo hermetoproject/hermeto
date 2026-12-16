@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Self, TypeVar, Union
 
 import pydantic
+from more_itertools import unique_everseen
 from packaging.utils import InvalidName, canonicalize_name
 
 from hermeto import APP_NAME
@@ -180,13 +181,12 @@ def _validate_binary_filter_format(value: Any) -> str:
         raise ValueError(f"Binary filter must be a string, got {type(value).__name__}")
 
     # Maintain input order
-    unique_stripped_filters = dict.fromkeys(
-        stripped_filter for item in value.split(",") if (stripped_filter := item.strip())
-    )
+    stripped_filters = [v.strip() for v in value.split(",")]
+    unique_stripped_filters = [e for e in unique_everseen(stripped_filters) if e]
     if not unique_stripped_filters:
         raise ValueError("Binary filter cannot contain only empty values")
 
-    return ",".join(unique_stripped_filters.keys())
+    return ",".join(unique_stripped_filters)
 
 
 BinaryFilterStr = Annotated[str, pydantic.BeforeValidator(_validate_binary_filter_format)]
