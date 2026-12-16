@@ -199,7 +199,20 @@ class BinaryModeOptions(pydantic.BaseModel, extra="forbid"):
 
 
 class PythonBinaryFilters(BinaryModeOptions):
-    """Binary filters shared by Python package managers."""
+    """Binary filters shared by Python package managers.
+
+    >>> PythonBinaryFilters()                                  # doctest: +NORMALIZE_WHITESPACE
+    PythonBinaryFilters(packages=':all:', arch='x86_64', os='linux', py_version=None,
+                        py_impl='cp', abi=':all:', platform=None)
+    >>> PythonBinaryFilters(platform="^l.*x$")                 # doctest: +NORMALIZE_WHITESPACE
+    PythonBinaryFilters(packages=':all:', arch='x86_64', os='linux', py_version=None,
+                        py_impl='cp', abi=':all:', platform='^l.*x$')
+    >>> PythonBinaryFilters(platform=")")                      # doctest: +IGNORE_EXCEPTION_DETAIL
+    Traceback (most recent call last):
+    ...
+    pydantic_core._pydantic_core.ValidationError: ...
+
+    """
 
     arch: BinaryFilterStr = "x86_64"
     os: BinaryFilterStr = "linux"
