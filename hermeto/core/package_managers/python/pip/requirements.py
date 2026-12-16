@@ -384,7 +384,7 @@ class PipRequirement(Requirement):
             e.g. "vcs", and the second item is a bool indicating if the requirement is a
             direct access requirement
         """
-        URL_SCHEMES = {"http", "https", "ftp"}
+        URL_SCHEMES = {"http", "https", "ftp", "file"}
         VCS_SCHEMES = {
             "bzr",
             "bzr+ftp",

@@ -523,6 +523,20 @@ class TestPipRequirementsFile:
                 ],
                 ["--only-binary", ":all:"],
             ),
+            # Dependency from a local file:// URL
+            (
+                "pip @ file:///localbuilds/pip-1.3.1.zip",
+                [
+                    {
+                        "package": "pip",
+                        "kind": "url",
+                        "download_line": "pip @ file:///localbuilds/pip-1.3.1.zip",
+                        "raw_package": "pip",
+                        "url": "file:///localbuilds/pip-1.3.1.zip",
+                    },
+                ],
+                [],
+            ),
         ),
     )
     def test_parsing_of_valid_cases(
@@ -572,12 +586,8 @@ class TestPipRequirementsFile:
             ),
             # Valid format but we don't support it
             (
-                "pip @ file:///localbuilds/pip-1.3.1.zip",
-                UnsupportedFeature("Direct references with 'file' scheme are not supported"),
-            ),
-            (
                 "file:///localbuilds/pip-1.3.1.zip",
-                UnsupportedFeature("Direct references with 'file' scheme are not supported"),
+                UnsupportedFeature("Dependency name could not be determined from the requirement"),
             ),
             (
                 "https://github.com/quay/appr/archive/58c88e49.tar.gz",
