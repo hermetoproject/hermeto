@@ -803,10 +803,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#yarn-version-specified-anywhere-in-the-package-will-be-ignored-by-prefetch" class="md-nav__link">
+  <a href="#yarn-version-selection" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Yarn version specified anywhere in the package will be ignored by prefetch
+        Yarn version selection
       
     </span>
   </a>
@@ -984,10 +984,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#yarn-version-specified-anywhere-in-the-package-will-be-ignored-by-prefetch" class="md-nav__link">
+  <a href="#yarn-version-selection" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Yarn version specified anywhere in the package will be ignored by prefetch
+        Yarn version selection
       
     </span>
   </a>
@@ -1072,7 +1072,7 @@
 <li><a href="#fetching-dependencies-for-yarn-classic-projects">Fetching dependencies for Yarn Classic projects</a></li>
 <li><a href="#prerequisites-for-an-offline-build">Prerequisites for an offline build</a></li>
 <li><a href="#limitations-and-caveats">Limitations and caveats</a></li>
-<li><a href="#yarn-version-specified-anywhere-in-the-package-will-be-ignored-by-prefetch">Yarn version specified anywhere in the package will be ignored by prefetch</a></li>
+<li><a href="#yarn-version-selection">Yarn version selection</a></li>
 <li><a href="#yarn-zero-installs-are-not-supported">Yarn Zero-Installs are not supported</a></li>
 <li><a href="#handling-of-yarn-specific-config-files">Handling of yarn-specific config files</a></li>
 <li><a href="#variables-set-during-fetch-phase">Variables set during fetch phase</a></li>
@@ -1082,12 +1082,11 @@ Please refer to the <a href="https://hermetoproject.github.io/hermeto/yarn">Yarn
 (PM) behavior. <code>Yarn</code> and <code>Yarn Classic</code> will be used interchangeably in this
 document, any other versions of Yarn will be explicitly mentioned.</p>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<p>Yarn Classic PM relies on Yarn Classic being installed on the system where
-Hermeto is run. If requested to process a package with Yarn Classic PM it will
-check for yarn version and will refuse to proceed if necessary version is
-missing. Yarn itself is used by Hermeto under the hood to organize package
-processing with some tweaks to ensure that the packages are prepared to be built
-in isolation.</p>
+<p>Hermeto requires Node.js to prefetch Yarn Classic dependencies. It downloads the
+<a href="#yarn-version-selection">selected Yarn release</a> from the npm registry, caches
+it, and invokes its JavaScript entry point through <code>node</code>. Corepack and a
+globally installed Yarn are not required for prefetch. Yarn itself is used by
+Hermeto to prepare the dependencies for an offline build.</p>
 <p>Hermeto expects to find well-formed <code>package.json</code> and <code>yarn.lock</code> checked in
 into a repository and will not continue if any of the files are missing.
 <code>yarn.lock</code> must be up to date and all file or path dependencies must be
@@ -1113,6 +1112,9 @@ backend. Hermeto automatically detects Yarn Classic (i.e. v1) projects and so
 the logic is all conveniently hidden behind a single <code>yarn</code> CLI backend option.</p>
 <p>For complete example of how to pre-fetch dependencies for see <a href="https://hermetoproject.github.io/hermeto/yarn">Yarn documentation</a>.</p>
 <h2 id="prerequisites-for-an-offline-build">Prerequisites for an offline build<a class="headerlink" href="#prerequisites-for-an-offline-build" title="Permanent link">&para;</a></h2>
+<p>The offline build environment must provide Yarn Classic. Use the same version
+that Hermeto selected for prefetch. Hermeto's cached Yarn executable is not
+included in the request output.</p>
 <p>A project that is to be hermetically built must be configured to use an offline
 mirror. This means that Yarn will store compressed archives on the file system
 in a mirror directory and will install them from there later without network
@@ -1136,11 +1138,55 @@ variables must be set</p>
 <p>Hermeto provides a helper that <a href="../usage/#generate-environment-variables">generates these variables</a> and places them
 into a file. Sourcing this file is enough to set them.</p>
 <h2 id="limitations-and-caveats">Limitations and caveats<a class="headerlink" href="#limitations-and-caveats" title="Permanent link">&para;</a></h2>
-<h3 id="yarn-version-specified-anywhere-in-the-package-will-be-ignored-by-prefetch">Yarn version specified anywhere in the package will be ignored by prefetch<a class="headerlink" href="#yarn-version-specified-anywhere-in-the-package-will-be-ignored-by-prefetch" title="Permanent link">&para;</a></h3>
-<p>Unlike in the case of Yarn v3 Hermeto will used whichever version is available
-system-wide on a system where a package is prefetched. In most practical cases
-this will default to the latest stable version of Yarn Classic (which is not
-under active development anymore).</p>
+<h3 id="yarn-version-selection">Yarn version selection<a class="headerlink" href="#yarn-version-selection" title="Permanent link">&para;</a></h3>
+<p>For a project with a Yarn Classic <code>yarn.lock</code>, Hermeto reads <code>packageManager</code>
+from <code>package.json</code>. It must have <code>yarn</code> and specify an exact supported version:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"packageManager"</span><span class="p">:</span><span class="w"> </span><span class="s2">"yarn@1.22.19"</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Supported Classic versions are <code>&gt;=1.22.0,&lt;2.0.0</code>. Prereleases of those boundaries,
+such as <code>1.22.0-rc.1</code> and <code>2.0.0-rc.1</code>, are also rejected.</p>
+<table>
+<thead>
+<tr>
+<th><code>packageManager</code></th>
+<th>Prefetch behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Absent</td>
+<td>Uses the fixed default, Yarn <code>1.22.22</code>.</td>
+</tr>
+<tr>
+<td><code>yarn@1.22.19</code></td>
+<td>Downloads and uses Yarn <code>1.22.19</code>.</td>
+</tr>
+<tr>
+<td><code>yarn@1.21.0</code></td>
+<td>Rejects the unsupported Classic version.</td>
+</tr>
+<tr>
+<td><code>yarn@3.6.2</code></td>
+<td>Rejects the mismatch with the Classic lockfile.</td>
+</tr>
+<tr>
+<td><code>npm@10.0.0</code>, <code>yarn@latest</code>, or <code>yarn@^1.22.0</code></td>
+<td>Rejects the package manager or non-exact version.</td>
+</tr>
+</tbody>
+</table>
+<p>An optional <code>+&lt;algorithm&gt;.&lt;hex-digest&gt;</code> suffix pins a checksum for the Yarn
+tarball. Hermeto verifies it against the downloaded tarball before extraction.
+Hermeto also checks that the executable reports the selected release version.</p>
+<p>The <code>yarn-path</code> setting in <code>.yarnrc</code> remains ignored during prefetch. It does not
+override <code>packageManager</code> or the default version.</p>
+<p><strong>Compatibility change:</strong> Earlier versions of Hermeto ignored <code>packageManager</code>
+for Classic projects. A Classic project with <code>"packageManager": "yarn@3.6.2"</code>
+now fails prefetch. Set the field to a supported Classic version, remove it to
+use the default, or migrate the project and its lockfile to a supported Berry
+version.</p>
 <h3 id="yarn-zero-installs-are-not-supported">Yarn Zero-Installs are not supported<a class="headerlink" href="#yarn-zero-installs-are-not-supported" title="Permanent link">&para;</a></h3>
 <p>Yarn Classic's <a href="https://classic.yarnpkg.com/en/docs/pnp">Plug'n'Play</a> feature is not supported. Any package that uses it
 will be rejected. For further details please refer to <a href="https://github.com/hermetoproject/hermeto/blob/main/docs/yarn.md#dealing-with-yarn-zero-installs">Yarn v3 documentation</a>.</p>
@@ -1153,13 +1199,8 @@ These settings will be applied during a build phase.</p>
 <h3 id="variables-set-during-fetch-phase">Variables set during fetch phase<a class="headerlink" href="#variables-set-during-fetch-phase" title="Permanent link">&para;</a></h3>
 <p>The following variables are set for Yarn in the fetch phase</p>
 <ul>
-<li><code>COREPACK_ENABLE_DOWNLOAD_PROMPT</code> is set to "0" which prevents Corepack from
-  showing the URL when it needs to download software</li>
-<li><code>COREPACK_ENABLE_PROJECT_SPEC</code> is set to "0" which prevents Corepack from
-  checking if the package manager corresponds to the one defined for the current
-  project</li>
-<li><code>YARN_IGNORE_PATH</code> is set to "true" which ignores any Yarn version specified
-  by a user and uses Corepack's version instead</li>
+<li><code>YARN_IGNORE_PATH</code> is set to "true" so that <code>yarn-path</code> cannot replace the
+  executable selected by Hermeto</li>
 <li><code>YARN_IGNORE_SCRIPTS</code> is set to "true" which prevents execution of any scripts
   defined in <code>package.json</code> or in any dependency</li>
 <li><code>YARN_YARN_OFFLINE_MIRROR</code> is set to point to <code>deps/yarn-classic</code> which is
