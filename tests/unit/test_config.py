@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 import hermeto.core.config as config_module
 
@@ -133,3 +134,24 @@ def test_cli_config_file_overrides_defaults(tmp_home_cwd: Path) -> None:
 
     config = config_module.get_config()
     assert config.runtime.concurrency_limit == cli_concurrency
+
+
+def test_proxy_misconfigurations_are_reported_in_bulk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """All proxy misconfigurations are reported at once, including several in one namespace.
+
+    https://github.com/hermetoproject/hermeto/issues/1714
+    """
+    # pip has only a login -> both password and URL are missing (two errors in one namespace)
+    monkeypatch.setenv("HERMETO_PIP__PROXY_LOGIN", "foo")
+    # npm has only a password -> login is missing (a different namespace)
+    monkeypatch.setenv("HERMETO_NPM__PROXY_PASSWORD", "foo")
+
+    with pytest.raises(ValidationError) as exc_info:
+        config_module.Config()
+
+    reported = {(error["loc"], error["type"]) for error in exc_info.value.errors()}
+    assert reported == {
+        (("pip",), "proxy_password_required"),
+        (("pip",), "proxy_url_required"),
+        (("npm",), "proxy_login_required"),
+    }

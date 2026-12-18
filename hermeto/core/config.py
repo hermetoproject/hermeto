@@ -14,7 +14,7 @@ from pydantic import (
     field_serializer,
     model_validator,
 )
-from pydantic_core import ErrorDetails
+from pydantic_core import ErrorDetails, InitErrorDetails, PydanticCustomError
 from pydantic_settings import (
     BaseSettings,
     EnvSettingsSource,
@@ -88,7 +88,8 @@ def _proxy_url_must_not_contain_credentials(url: HttpUrl | None) -> HttpUrl | No
     if url is None:
         return None
     if url.username or url.password:
-        raise ValueError(
+        raise PydanticCustomError(
+            "proxy_url_has_credentials",
             "User-provided proxy URL appears to contain embedded credentials. "
             "Please ensure that proxy URL does not contain credentials "
             "supplied as protocol://<login>:<password>@address. Please use "
@@ -105,6 +106,11 @@ ProxyUrl = Annotated[
 ]
 
 
+def _proxy_error(error_type: str, message: str) -> InitErrorDetails:
+    """Build a proxy validation error pydantic can aggregate with the model's other errors."""
+    return InitErrorDetails(type=PydanticCustomError(error_type, message), loc=(), input=None)
+
+
 class ProxyMixin(BaseModel):
     """Proxy URL and authorization mixin.
 
@@ -115,28 +121,33 @@ class ProxyMixin(BaseModel):
     proxy_login: str | None = None
     proxy_password: SecretStr | None = None
 
-    def _backend_name(self) -> str:
-        """Return the lowercase backend name for use in error messages."""
-        return type(self).__name__.removesuffix("Settings").lower()
-
     @model_validator(mode="after")
-    def _validate_login_and_password_both_set(self) -> Self:
+    def _validate_proxy_settings(self) -> Self:
+        # Gather every violation and raise them as one ValidationError (rather than a plain
+        # InvalidInput, which pydantic cannot collect) so that all misconfigured proxy
+        # settings, across every backend, are reported in a single run instead of one at a
+        # time. https://github.com/hermetoproject/hermeto/issues/1714
+        errors = []
         if self.proxy_login is not None and self.proxy_password is None:
-            raise InvalidInput(
-                f"{self._backend_name()}: Proxy password must be set when proxy login is set"
+            errors.append(
+                _proxy_error(
+                    "proxy_password_required", "Proxy password must be set when proxy login is set"
+                )
             )
         if self.proxy_login is None and self.proxy_password is not None:
-            raise InvalidInput(
-                f"{self._backend_name()}: Proxy login must be set when proxy password is set"
+            errors.append(
+                _proxy_error(
+                    "proxy_login_required", "Proxy login must be set when proxy password is set"
+                )
             )
-        return self
-
-    @model_validator(mode="after")
-    def _validate_proxy_url_is_set_when_proxy_credentials_are_set(self) -> Self:
         if self.proxy_login is not None and self.proxy_url is None:
-            raise InvalidInput(
-                f"{self._backend_name()}: Proxy URL must be set when proxy credentials are set"
+            errors.append(
+                _proxy_error(
+                    "proxy_url_required", "Proxy URL must be set when proxy credentials are set"
+                )
             )
+        if errors:
+            raise ValidationError.from_exception_data(type(self).__name__, errors)
         return self
 
     @field_serializer("proxy_password")
