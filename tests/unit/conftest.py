@@ -36,12 +36,6 @@ def _create_git_repo(path: Path, files: dict[StrPath, FileContents] | None = Non
 
 
 @pytest.fixture
-def data_dir() -> Path:
-    """Return Path object for the directory that stores unit test data."""
-    return Path(__file__).parent / "data"
-
-
-@pytest.fixture
 def rooted_tmp_path(tmp_path: Path) -> RootedPath:
     """Return RootedPath object wrapper for the tmp_path fixture."""
     return RootedPath(tmp_path)
