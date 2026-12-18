@@ -50,27 +50,29 @@ class TestRepoID:
         ],
     )
     def test_get_repo_id(
-        self, repo_url: str, expect_result: str | Exception, golang_repo_path: Path
+        self, repo_url: str, expect_result: str | Exception, rooted_tmp_path_repo: RootedPath
     ) -> None:
-        git.Repo(golang_repo_path).create_remote("origin", repo_url)
-        expect_commit_id = "4a481f0bae82adef3ea6eae3d167af6e74499cb2"
+        repo_path = rooted_tmp_path_repo.path
+        repo = git.Repo(repo_path)
+        repo.create_remote("origin", repo_url)
+        expect_commit_id = repo.head.commit.hexsha
 
         if isinstance(expect_result, str):
-            repo_id = get_repo_id(golang_repo_path)
+            repo_id = get_repo_id(repo_path)
             assert repo_id is not None
             assert repo_id.origin_url == expect_result
             assert repo_id.parsed_origin_url == urlsplit(expect_result)
             assert repo_id.commit_id == expect_commit_id
         else:
             with pytest.raises(type(expect_result), match=str(expect_result)):
-                get_repo_id(golang_repo_path)
+                get_repo_id(repo_path)
 
-    def test_get_repo_id_no_origin(self, golang_repo_path: Path) -> None:
+    def test_get_repo_id_no_origin(self, rooted_tmp_path_repo: RootedPath) -> None:
         with pytest.raises(
             UnsupportedFeature,
             match="cannot process repositories that don't have an 'origin' remote",
         ):
-            get_repo_id(golang_repo_path)
+            get_repo_id(rooted_tmp_path_repo.path)
 
     def test_get_repo_id_invalid_path(self, tmp_path: Path) -> None:
         with pytest.raises(NotAGitRepo):
@@ -83,30 +85,37 @@ class TestRepoID:
         assert RepoID(origin_url, commit_id).as_vcs_url_qualifier() == expect_vcs_url
 
 
-def test_clone_as_tarball(golang_repo_path: Path, tmp_path: Path) -> None:
-    original_path = golang_repo_path
+def test_clone_as_tarball(rooted_tmp_path_repo: RootedPath, tmp_path: Path) -> None:
+    original_path = rooted_tmp_path_repo.path
+    original_repo = git.Repo(original_path)
+    go_mod = original_path / "go.mod"
+    main_go = original_path / "main.go"
+
+    go_mod.write_text("module example.com/m\n")
+    main_go.write_text("package main\n")
+    original_repo.index.add([go_mod, main_go])
+    initial_commit = original_repo.index.commit("Add Go module").hexsha
+
+    go_mod.write_text("module example.com/m/v2\n")
+    original_repo.index.add([go_mod])
+    original_repo.index.commit("Bump to v2")
+
     to_path = tmp_path / "my-repo.tar.gz"
 
-    clone_as_tarball(f"file://{original_path}", INITIAL_COMMIT, to_path)
+    clone_as_tarball(f"file://{original_path}", initial_commit, to_path)
 
     with tarfile.open(to_path) as tar:
         tar.extractall(tmp_path / "my-repo", filter="fully_trusted")
 
     my_path = tmp_path / "my-repo" / "app"
 
-    original_repo = git.Repo(original_path)
     my_repo = git.Repo(my_path)
 
     assert original_repo.commit().hexsha != my_repo.commit().hexsha
-    assert my_repo.commit().hexsha == INITIAL_COMMIT
+    assert my_repo.commit().hexsha == initial_commit
 
     compare = filecmp.dircmp(original_path, my_path)
-    assert compare.same_files == [
-        ".gitignore",
-        "README.md",
-        "go.sum",
-        "main.go",
-    ]
+    assert compare.same_files == ["README.md", "main.go"]
     # go.mod is the only file that changed between the initial commit and the current one
     assert compare.diff_files == ["go.mod"]
 
@@ -148,13 +157,14 @@ def test_clone_as_tarball_wrong_url(tmp_path: Path) -> None:
         clone_as_tarball("file:///no/such/directory", INITIAL_COMMIT, tmp_path / "my-repo.tar.gz")
 
 
-def test_clone_as_tarball_wrong_ref(golang_repo_path: Path, tmp_path: Path) -> None:
+def test_clone_as_tarball_wrong_ref(rooted_tmp_path_repo: RootedPath, tmp_path: Path) -> None:
+    repo_path = rooted_tmp_path_repo.path
     bad_commit = "baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaad"
     with pytest.raises(
         FetchError,
         match=f'Please verify the supplied reference of "{bad_commit}" is valid',
     ):
-        clone_as_tarball(f"file://{golang_repo_path}", bad_commit, tmp_path / "my-repo.tar.gz")
+        clone_as_tarball(f"file://{repo_path}", bad_commit, tmp_path / "my-repo.tar.gz")
 
 
 @pytest.mark.parametrize(
