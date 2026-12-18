@@ -20,6 +20,7 @@ from hermeto.core.models.input import (
     Request,
     RpmPackageInput,
     SSLOptions,
+    _present_user_input_error,
     _validate_binary_filter_format,
     parse_user_input,
 )
@@ -27,9 +28,60 @@ from hermeto.core.rooted_path import RootedPath
 
 
 def test_parse_user_input() -> None:
-    expect_error = re.compile(r"1 validation error for user input\ntype\n  Input should be 'gomod'")
-    with pytest.raises(InvalidInput, match=expect_error):
+    with pytest.raises(InvalidInput) as exc_info:
         parse_user_input(GomodPackageInput.model_validate, {"type": "go-package"})
+
+    cause = exc_info.value.__cause__
+    assert isinstance(cause, pydantic.ValidationError)
+    assert [(error["type"], error["loc"]) for error in cause.errors()] == [
+        ("literal_error", ("type",))
+    ]
+
+
+@pytest.mark.parametrize("input_obj", ["gomod", None])
+def test_parse_user_input_not_an_object(input_obj: Any) -> None:
+    with pytest.raises(InvalidInput):
+        parse_user_input(GomodPackageInput.model_validate, input_obj)
+
+
+@pytest.mark.parametrize(
+    "packages, expect_message",
+    [
+        pytest.param(
+            [{"type": "pip", "requirements_files": "requirements.txt"}],
+            "package 1 (pip), requirements_files: expected a list, got string\n"
+            '  in: {"type": ..., "requirements_files": ...}',
+            id="wrong_field_type",
+        ),
+        pytest.param(
+            [{"type": "gomod"}, {}],
+            "package 2: missing the 'type' key\n  in: {}",
+            id="missing_type",
+        ),
+        pytest.param(
+            [{"type": "gomod", "what": "dunno"}],
+            'package 1 (gomod): unknown key \'what\'\n  in: {"type": ..., "what": ...}',
+            id="unknown_key",
+        ),
+        pytest.param(
+            [{"type": "gomod", "path": "/absolute"}, {"type": "npm", "what": "dunno"}],
+            "2 validation errors for user input\n"
+            "package 1 (gomod), path: path must be relative: /absolute\n"
+            '  in: {"type": ..., "path": ...}\n'
+            "package 2 (npm): unknown key 'what'\n"
+            '  in: {"type": ..., "what": ...}',
+            id="several_errors",
+        ),
+    ],
+)
+def test_present_user_input_error(
+    tmp_path: Path, packages: list[dict[str, Any]], expect_message: str
+) -> None:
+    user_input = {"source_dir": str(tmp_path), "output_dir": str(tmp_path), "packages": packages}
+    with pytest.raises(pydantic.ValidationError) as exc_info:
+        Request.model_validate(user_input)
+
+    assert _present_user_input_error(exc_info.value, user_input) == expect_message
 
 
 class TestPackageInput:
