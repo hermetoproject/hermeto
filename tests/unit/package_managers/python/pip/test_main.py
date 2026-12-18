@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import tarfile
+import zipfile
 from collections.abc import Collection
 from pathlib import Path
 from textwrap import dedent
@@ -645,6 +647,26 @@ def test_get_external_requirement_filepath(component_kind: str, url: str) -> Non
         raise AssertionError()
 
 
+@pytest.fixture
+def invalid_sdists_dir(tmp_path: Path) -> Path:
+    """Return a directory with archives that fail the sdist metadata check."""
+    project_dir = tmp_path / "myapp"
+    setup_py = project_dir / "setup.py"
+    project_dir.mkdir()
+    setup_py.write_text("from setuptools import setup\n\nsetup(name='myapp', version='0.1')\n")
+
+    with tarfile.open(tmp_path / "myapp-without-pkg-info.tar.gz", "w:gz") as tar:
+        tar.add(project_dir, arcname="myapp")
+
+    with tarfile.open(tmp_path / "myapp-0.1.tar.fake.zip", "w") as tar:
+        tar.add(project_dir, arcname="myapp")
+
+    with zipfile.ZipFile(tmp_path / "myapp-0.1.zip.fake.tar", "w") as zip_file:
+        zip_file.write(setup_py, "myapp/setup.py")
+
+    return tmp_path
+
+
 @pytest.mark.parametrize(
     "sdist_filename, exc_type, expected_error",
     [
@@ -669,9 +691,9 @@ def test_metadata_check_fails_from_sdist(
     sdist_filename: str,
     exc_type: type[Exception],
     expected_error: str,
-    data_dir: Path,
+    invalid_sdists_dir: Path,
 ) -> None:
-    sdist_path = data_dir / "archives" / sdist_filename
+    sdist_path = invalid_sdists_dir / sdist_filename
     with pytest.raises(exc_type, match=expected_error):
         pip._check_metadata_in_sdist(sdist_path)
 
