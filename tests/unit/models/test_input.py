@@ -72,6 +72,15 @@ def test_parse_user_input_not_an_object(input_obj: Any) -> None:
             '  in: {"type": ..., "what": ...}',
             id="several_errors",
         ),
+        pytest.param(
+            [
+                {"type": "pip", "requirements_files": ["a.txt"]},
+                {"type": "pip", "requirements_files": ["b.txt"]},
+            ],
+            "packages: package 1 and package 2 are both pip packages at path '.' "
+            "but have different settings, merge them into one package",
+            id="conflicting_packages",
+        ),
     ],
 )
 def test_present_user_input_error(
@@ -524,8 +533,7 @@ class TestRequest:
             Request.model_validate(input_data)
 
     def test_conflicting_packages(self, tmp_path: Path) -> None:
-        expect_error = f"Value error, conflict by {('pip', Path('.'))}"
-        with pytest.raises(pydantic.ValidationError, match=re.escape(expect_error)):
+        with pytest.raises(pydantic.ValidationError) as exc_info:
             Request(
                 source_dir=tmp_path,
                 output_dir=tmp_path,
@@ -534,6 +542,10 @@ class TestRequest:
                     PipPackageInput(type="pip", requirements_files=["foo.txt"]),
                 ],
             )
+
+        assert [(error["type"], error["loc"]) for error in exc_info.value.errors()] == [
+            ("value_error", ("packages",))
+        ]
 
     @pytest.mark.parametrize(
         "path, expect_error",
@@ -556,6 +568,23 @@ class TestRequest:
                 output_dir=tmp_path,
                 packages=[GomodPackageInput(type="gomod", path=path)],
             )
+
+    def test_invalid_package_paths_location(self, tmp_path: Path) -> None:
+        with pytest.raises(pydantic.ValidationError) as exc_info:
+            Request(
+                source_dir=tmp_path,
+                output_dir=tmp_path,
+                packages=[
+                    GomodPackageInput(type="gomod"),
+                    GomodPackageInput(type="gomod", path="no-such-dir"),
+                    GomodPackageInput(type="gomod", path="other-missing-dir"),
+                ],
+            )
+
+        assert [error["loc"] for error in exc_info.value.errors()] == [
+            ("packages", 1),
+            ("packages", 2),
+        ]
 
     def test_invalid_flags(self) -> None:
         expect_error = r"Input should be 'cgo-disable', 'dev-package-managers', 'force-gomod-tidy', 'gomod-vendor' or 'gomod-vendor-check'"

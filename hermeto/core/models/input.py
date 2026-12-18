@@ -12,7 +12,7 @@ from packaging.utils import InvalidName, canonicalize_name
 
 from hermeto import APP_NAME
 from hermeto.core.errors import InvalidInput
-from hermeto.core.models.validators import check_sane_relpath, unique
+from hermeto.core.models.validators import check_sane_relpath
 from hermeto.core.rooted_path import PathOutsideRoot, RootedPath
 
 BINARY_FILTER_ALL = ":all:"
@@ -641,43 +641,53 @@ PackageInput = Annotated[
 ]
 
 
+# Packages of the same type at the same path are the same package
+PackageKey = tuple[PackageManagerType, Path]
+# Position of a package in the request's list of packages, counted from 0
+PackageIndex = int
+
+
+def _check_package_path(package: PackageInput, info: pydantic.ValidationInfo) -> PackageInput:
+    """Check that the package path is an existing subdirectory."""
+    # Note that any of the other fields may have failed the validation (hence None), because
+    # pydantic always validates all fields without failing early [1]
+    # [1] https://github.com/pydantic/pydantic/discussions/9533#discussioncomment-9620872
+    source_dir: RootedPath | None = info.data.get("source_dir", None)
+    if source_dir is not None:
+        try:
+            abspath = source_dir.join_within_root(package.path)
+        except PathOutsideRoot:
+            raise ValueError(
+                f"package path (a symlink?) leads outside source directory: {package.path}"
+            )
+        if not abspath.is_dir():
+            raise ValueError(f"package path does not exist (or is not a directory): {package.path}")
+    return package
+
+
 class Request(pydantic.BaseModel):
     """Holds all data needed for the processing of a single request."""
 
     source_dir: RootedPath
     output_dir: RootedPath
-    packages: list[PackageInput]
+    # checking each package on its own lets pydantic report which one failed
+    packages: list[Annotated[PackageInput, pydantic.AfterValidator(_check_package_path)]]
     flags: frozenset[Flag] = frozenset()
 
     @pydantic.field_validator("packages")
     @classmethod
     def _unique_packages(cls, packages: list[PackageInput]) -> list[PackageInput]:
         """De-duplicate the packages to be processed."""
-        return unique(packages, by=lambda pkg: (pkg.type, pkg.path))
-
-    @pydantic.field_validator("packages")
-    @classmethod
-    def _check_packages_paths(
-        cls, packages: list[PackageInput], info: pydantic.ValidationInfo
-    ) -> list[PackageInput]:
-        """Check that package paths are existing subdirectories."""
-        # Note that any of the other fields may have failed the validation (hence None), because
-        # pydantic always validates all fields without failing early [1]
-        # [1] https://github.com/pydantic/pydantic/discussions/9533#discussioncomment-9620872
-        source_dir: RootedPath | None = info.data.get("source_dir", None)
-        if source_dir is not None:
-            for p in packages:
-                try:
-                    abspath = source_dir.join_within_root(p.path)
-                except PathOutsideRoot:
-                    raise ValueError(
-                        f"package path (a symlink?) leads outside source directory: {p.path}"
-                    )
-                if not abspath.is_dir():
-                    raise ValueError(
-                        f"package path does not exist (or is not a directory): {p.path}"
-                    )
-        return packages
+        first_seen: dict[PackageKey, PackageIndex] = {}
+        for index, package in enumerate(packages):
+            first = first_seen.setdefault((package.type, package.path), index)
+            if packages[first] != package:
+                raise ValueError(
+                    f"package {first + 1} and package {index + 1} are both {package.type} "
+                    f"packages at path '{package.path}' but have different settings, "
+                    "merge them into one package"
+                )
+        return [packages[index] for index in first_seen.values()]
 
     @pydantic.field_validator("flags")
     @classmethod

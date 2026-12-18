@@ -701,14 +701,14 @@ class TestFetchDeps:
             (
                 '{"type": "gomod", "path": "suspicious-symlink"}',
                 [
-                    "Error: InvalidInput: packages: package path (a symlink?) leads outside source directory: suspicious-symlink",
+                    "Error: InvalidInput: package 1: package path (a symlink?) leads outside source directory: suspicious-symlink",
                 ],
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 '{"type": "gomod", "path": "no-such-dir"}',
                 [
-                    "Error: InvalidInput: packages: package path does not exist (or is not a directory): no-such-dir",
+                    "Error: InvalidInput: package 1: package path does not exist (or is not a directory): no-such-dir",
                 ],
                 ExitError.ERR_INVALID_INPUT,
             ),
