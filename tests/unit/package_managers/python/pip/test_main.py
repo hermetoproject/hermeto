@@ -24,6 +24,10 @@ from hermeto.core.errors import (
 )
 from hermeto.core.package_managers.python.pip import main as pip
 from hermeto.core.package_managers.python.pip.packages import PipPackageInfo, URLPackage, VCSPackage
+from hermeto.core.package_managers.python.pip.requirements import (
+    PipRequirement,
+    PipRequirementsFile,
+)
 from hermeto.core.rooted_path import RootedPath
 from tests.common_utils import GIT_REF
 
@@ -290,6 +294,80 @@ class TestDownload:
         mock_download_file.assert_called_once_with(
             original_url, result.path, insecure=host_is_trusted
         )
+
+    @mock.patch(
+        "hermeto.core.package_managers.python.pip.main._checksum_must_match_or_path_unlink",
+        return_value=True,
+    )
+    def test_download_url_package_file_scheme(
+        self,
+        mock_checksum: Any,
+        rooted_tmp_path: RootedPath,
+    ) -> None:
+        """Test downloading of a local file: // URL package."""
+        local_file = rooted_tmp_path.join_within_root("cryptography-44.0.2.zip")
+        local_file.path.write_bytes(b"fake zip content")
+
+        req_file_path = rooted_tmp_path.join_within_root("requirements.txt")
+        req_file_path.path.write_text(
+            "cryptography @ file:///cryptography-44.0.2.zip --hash=sha256:abcdef\n"
+        )
+        req_file = PipRequirementsFile(req_file_path)
+
+        req = PipRequirement.from_line(
+            "cryptography @ file:///cryptography-44.0.2.zip",
+            ["--hash", "sha256:abcdef"],
+        )
+
+        pip_deps_dir = rooted_tmp_path.join_within_root("deps", "pip")
+        pip_deps_dir.mkdir(parents=True, exist_ok=True)
+
+        result = pip._download_url_package(req, req_file, pip_deps_dir, set())
+
+        assert isinstance(result, URLPackage)
+        assert result.name == "cryptography"
+        assert result.path == pip_deps_dir.join_within_root("cryptography-abcdef.zip").path
+        assert result.path.read_bytes() == b"fake zip content"
+
+    def test_download_url_package_file_scheme_missing_file(
+        self,
+        rooted_tmp_path: RootedPath,
+    ) -> None:
+        """A file:// URL pointing to a missing file raises PackageRejected."""
+        req_file_path = rooted_tmp_path.join_within_root("requirements.txt")
+        req_file_path.path.write_text("")
+        req_file = PipRequirementsFile(req_file_path)
+
+        req = PipRequirement.from_line(
+            "cryptography @ file:///does-not-exist.zip",
+            ["--hash", "sha256:abcdef"],
+        )
+
+        pip_deps_dir = rooted_tmp_path.join_within_root("deps", "pip")
+        pip_deps_dir.mkdir(parents=True, exist_ok=True)
+
+        with pytest.raises(PackageRejected):
+            pip._download_url_package(req, req_file, pip_deps_dir, set())
+
+    def test_download_url_package_file_scheme_with_host(
+        self,
+        rooted_tmp_path: RootedPath,
+    ) -> None:
+        """A file:// URL with a non-empty netloc is rejected."""
+        req_file_path = rooted_tmp_path.join_within_root("requirements.txt")
+        req_file_path.path.write_text("")
+        req_file = PipRequirementsFile(req_file_path)
+
+        req = PipRequirement.from_line(
+            "cryptography @ file://somehost/cryptography-44.0.2.zip",
+            ["--hash", "sha256:abcdef"],
+        )
+
+        pip_deps_dir = rooted_tmp_path.join_within_root("deps", "pip")
+        pip_deps_dir.mkdir(parents=True, exist_ok=True)
+
+        with pytest.raises(PackageRejected):
+            pip._download_url_package(req, req_file, pip_deps_dir, set())
 
     @pytest.mark.parametrize(
         "url_path, expected_type",

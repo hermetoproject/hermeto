@@ -3,6 +3,7 @@ import asyncio
 import functools
 import logging
 import os
+import shutil
 import tarfile
 import zipfile
 from collections.abc import Callable, Iterable, Iterator
@@ -377,7 +378,32 @@ def _download_url_package(
     else:
         insecure = False
 
-    download_binary_file(req.direct_access_url, download_to.path, insecure=insecure)
+    if parsed_url.scheme == "file":
+        if parsed_url.netloc:
+            raise PackageRejected(
+                reason=f"file:// URL must not specify a host: {req.direct_access_url!r}",
+                solution="Use a local file:// URL without a hostname (e.g. file:///path/to/file).",
+            )
+        # Strip the leading slash so join_within_root treats it as relative to the source root
+        path_in_root = parsed_url.path.lstrip("/")
+        if not path_in_root:
+            raise PackageRejected(
+                reason=f"file:// URL must refer to a file: {req.direct_access_url!r}",
+                solution="Provide a file path inside the repository in the file:// URL.",
+            )
+
+        source_root = RootedPath(requirements_file.file_path.root)
+        local_file = source_root.join_within_root(path_in_root)
+
+        if not local_file.exists() or local_file.is_dir():
+            raise PackageRejected(
+                reason=f"Local dependency file does not exist or is a directory: {local_file}",
+                solution="Ensure the referenced file exists inside the source repository.",
+            )
+
+        shutil.copyfile(local_file.path, download_to.path)
+    else:
+        download_binary_file(req.direct_access_url, download_to.path, insecure=insecure)
 
     hashes = req.hashes
     missing_req_file_checksum = True
