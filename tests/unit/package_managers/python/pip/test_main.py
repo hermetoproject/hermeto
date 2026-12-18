@@ -22,6 +22,7 @@ from hermeto.core.errors import (
     UnrecognizedFileExtension,
     UnsupportedFeature,
 )
+from hermeto.core.package_managers.python.common import ProxyOverride
 from hermeto.core.package_managers.python.pip import main as pip
 from hermeto.core.package_managers.python.pip.packages import PipPackageInfo, URLPackage, VCSPackage
 from hermeto.core.rooted_path import RootedPath
@@ -990,3 +991,36 @@ class TestPipIndexUrlEnv:
 
         with pytest.raises(InvalidInput):
             pip._download_dependencies(rooted_tmp_path, req_file)
+
+
+@pytest.mark.parametrize(
+    "index_url",
+    [
+        pytest.param("https://pypi.org/simple/", id="with_trailing_slash"),
+        pytest.param("https://pypi.org/simple", id="without_trailing_slash"),
+    ],
+)
+@mock.patch("hermeto.core.package_managers.python.pip.main._download_pypi_packages")
+@mock.patch("hermeto.core.package_managers.python.pip.main.process_package_distributions")
+def test_pypi_index_queried_through_proxy(
+    mock_process: mock.Mock,
+    mock_download: mock.Mock,
+    index_url: str,
+    rooted_tmp_path: RootedPath,
+) -> None:
+    """Test that the proxy is queried for PyPI regardless of the trailing slash."""
+    proxy_url = "https://proxy.example.com/repository/pypi/simple/"
+    mock_process.return_value = []
+    mock_download.return_value = []
+    req = mock_requirement("foo", "pypi", version_specs=[("==", "1.0")])
+
+    pip._resolve_and_download_pypi_packages(
+        [req],
+        mock_requirements_file(requirements=[req]),
+        rooted_tmp_path,
+        None,
+        index_url,
+        ProxyOverride(proxy_url, "user", "secret"),
+    )
+
+    assert mock_process.call_args.kwargs["index_url"] == proxy_url
