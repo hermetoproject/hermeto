@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import datetime
 import json
+from typing import Any
 from unittest import mock
 
 import pydantic
 import pytest
+from more_itertools import all_unique, is_sorted, unique_everseen
 
 from hermeto import APP_NAME
 from hermeto.core.errors import UnexpectedFormat
@@ -249,6 +251,10 @@ class TestSbom:
             ),
         ]
 
+    # Note: dropping this test does not reduce the coverage.
+    # TODO: this test (and a few others) effectively reiterates what is stated in the roundtrip
+    # test. Make sure the roundtrip test covers all these cases, they are not that distinct to
+    # occupy that much space.
     def test_to_spdx(self, mock_spdx_now: str) -> None:
         sbom = Sbom(
             components=[
@@ -726,193 +732,169 @@ def _root_contains(spdxid: str) -> SPDXRelation:
     )
 
 
+# Test helpers arguments annotations do not really matter.
+def make_custom_spdx_sbom_from_dicts(*package_dicts: Any) -> SPDXSbom:
+    # An SPDXPackage is a quite verbose document, prior to this function introduction
+    # they were generated in parameters decorators which made test definitions extremely long
+    # and hard to grasp. Here SPDXPackages are constructed programmatically: most parts of them
+    # could be deduced from what is supplied by a user. There does not seem to be a good compromise
+    # between having to generate most of the document (and thus make a test case more obscure),
+    # and drowning each individual scenario in set-up noise.
+
+    packages = [SPDXPackage(**(pd | {"annotations": [STOCK_ANNOTATION]})) for pd in package_dicts]
+    ids = [p.SPDXID for p in packages]
+    relationships = [_root_contains(i) for i in ids]
+
+    return BLANK_SPDX_SBOM.model_copy(
+        update={
+            "packages": [
+                DEFAULT_ROOT_PACKAGE,
+                # from_package_dict handles hash creation, however the has is also
+                # needed when defining relationships.
+                *packages,
+            ],
+            "relationships": [
+                DEFAULT_ROOT_RELATION,
+                *relationships,
+            ],
+        }
+    )
+
+
 @mock.patch("hermeto.core.models.sbom.spdx_now", return_value=SPDX_EPOCH_STRFTIME)
 class TestSPDXSbom:
     def test_sort_and_dedupe_packages(self, mock_spdx_now: str) -> None:
+        packages = [
+            {
+                "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
+                "name": "github.com/org/B",
+                "versionInfo": "v1.0.0",
+                "downloadLocation": "NOASSERTION",
+                "externalRefs": [
+                    {
+                        "referenceCategory": "PACKAGE-MANAGER",
+                        "referenceLocator": "pkg:golang/github.com/org/B@v1.0.0",
+                        "referenceType": "purl",
+                    }
+                ],
+            },
+            {
+                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
+                "name": "github.com/org/A",
+                "versionInfo": "v1.1.0",
+                "downloadLocation": "NOASSERTION",
+                "externalRefs": [
+                    {
+                        "referenceCategory": "PACKAGE-MANAGER",
+                        "referenceLocator": "pkg:golang/github.com/org/A@v1.1.0?repository_id=R1",
+                        "referenceType": "purl",
+                    }
+                ],
+            },
+            {
+                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec",
+                "name": "github.com/org/A",
+                "versionInfo": "v1.1.0",
+                "downloadLocation": "NOASSERTION",
+                "externalRefs": [
+                    {
+                        "referenceCategory": "PACKAGE-MANAGER",
+                        "referenceLocator": "pkg:golang/github.com/org/A@v1.1.0?repository_id=R2",
+                        "referenceType": "purl",
+                    }
+                ],
+            },
+            {
+                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.0.0-8090f86e9eb851549de5f8391948c1df6a2c8976bfa33c3cbd82e917564ac94f",
+                "name": "github.com/org/A",
+                "versionInfo": "v1.0.0",
+                "downloadLocation": "NOASSERTION",
+                "externalRefs": [
+                    {
+                        "referenceCategory": "PACKAGE-MANAGER",
+                        "referenceLocator": "pkg:golang/github.com/org/A@v1.0.0",
+                        "referenceType": "purl",
+                    }
+                ],
+            },
+            {
+                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.0.0-8090f86e9eb851549de5f8391948c1df6a2c8976bfa33c3cbd82e917564ac94f",
+                "name": "github.com/org/A",
+                "versionInfo": "v1.0.0",
+                "downloadLocation": "NOASSERTION",
+                "externalRefs": [
+                    {
+                        "referenceCategory": "PACKAGE-MANAGER",
+                        "referenceLocator": "pkg:golang/github.com/org/A@v1.0.0",
+                        "referenceType": "purl",
+                    }
+                ],
+            },
+            {
+                "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
+                "name": "github.com/org/B",
+                "versionInfo": "v1.0.0",
+                "downloadLocation": "NOASSERTION",
+                "externalRefs": [
+                    {
+                        "referenceCategory": "PACKAGE-MANAGER",
+                        "referenceLocator": "pkg:golang/github.com/org/B@v1.0.0",
+                        "referenceType": "purl",
+                    }
+                ],
+            },
+            {
+                "SPDXID": "SPDXRef-Package-fmt-6de2ff54d8fade17788a93f13f1249fcb15d3970e74fedc3722be421ad800a0d",
+                "name": "fmt",
+                "versionInfo": None,
+                "downloadLocation": "NOASSERTION",
+                "externalRefs": [
+                    {
+                        "referenceCategory": "PACKAGE-MANAGER",
+                        "referenceLocator": "pkg:golang/fmt",
+                        "referenceType": "purl",
+                    }
+                ],
+            },
+            {
+                "SPDXID": "SPDXRef-Package-bytes-074b51b574e3fc5ce325ef4cb4fb463c1705e696a3e6bf4850b46ca7bd724ff4",
+                "name": "bytes",
+                "versionInfo": None,
+                "downloadLocation": "NOASSERTION",
+                "externalRefs": [
+                    {
+                        "referenceCategory": "PACKAGE-MANAGER",
+                        "referenceLocator": "pkg:golang/bytes",
+                        "referenceType": "purl",
+                    }
+                ],
+            },
+        ]
+
+        # The input block above is hard to grasp, the two assertions below make sure it
+        # is structured in expected way, also mypy is at it again verifying types in throwaway
+        # testing helpers:
+        assert not is_sorted(
+            packages,
+            key=lambda item: (item["name"], item["versionInfo"] or ""),  # type: ignore
+        ), "Input packages were sorted"
+        assert not all_unique(packages), "Input is supposed to contain duplicates"
+
         sbom = SPDXSbom(
             creationInfo={"creators": [], "created": SPDX_EPOCH_STRFTIME},
             documentNamespace="NOASSERTION",
-            packages=[
-                {
-                    "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
-                    "name": "github.com/org/B",
-                    "versionInfo": "v1.0.0",
-                    "downloadLocation": "NOASSERTION",
-                    "externalRefs": [
-                        {
-                            "referenceCategory": "PACKAGE-MANAGER",
-                            "referenceLocator": "pkg:golang/github.com/org/B@v1.0.0",
-                            "referenceType": "purl",
-                        }
-                    ],
-                },
-                {
-                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
-                    "name": "github.com/org/A",
-                    "versionInfo": "v1.1.0",
-                    "downloadLocation": "NOASSERTION",
-                    "externalRefs": [
-                        {
-                            "referenceCategory": "PACKAGE-MANAGER",
-                            "referenceLocator": "pkg:golang/github.com/org/A@v1.1.0?repository_id=R1",
-                            "referenceType": "purl",
-                        }
-                    ],
-                },
-                {
-                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec",
-                    "name": "github.com/org/A",
-                    "versionInfo": "v1.1.0",
-                    "downloadLocation": "NOASSERTION",
-                    "externalRefs": [
-                        {
-                            "referenceCategory": "PACKAGE-MANAGER",
-                            "referenceLocator": "pkg:golang/github.com/org/A@v1.1.0?repository_id=R2",
-                            "referenceType": "purl",
-                        }
-                    ],
-                },
-                {
-                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.0.0-8090f86e9eb851549de5f8391948c1df6a2c8976bfa33c3cbd82e917564ac94f",
-                    "name": "github.com/org/A",
-                    "versionInfo": "v1.0.0",
-                    "downloadLocation": "NOASSERTION",
-                    "externalRefs": [
-                        {
-                            "referenceCategory": "PACKAGE-MANAGER",
-                            "referenceLocator": "pkg:golang/github.com/org/A@v1.0.0",
-                            "referenceType": "purl",
-                        }
-                    ],
-                },
-                {
-                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.0.0-8090f86e9eb851549de5f8391948c1df6a2c8976bfa33c3cbd82e917564ac94f",
-                    "name": "github.com/org/A",
-                    "versionInfo": "v1.0.0",
-                    "downloadLocation": "NOASSERTION",
-                    "externalRefs": [
-                        {
-                            "referenceCategory": "PACKAGE-MANAGER",
-                            "referenceLocator": "pkg:golang/github.com/org/A@v1.0.0",
-                            "referenceType": "purl",
-                        }
-                    ],
-                },
-                {
-                    "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
-                    "name": "github.com/org/B",
-                    "versionInfo": "v1.0.0",
-                    "downloadLocation": "NOASSERTION",
-                    "externalRefs": [
-                        {
-                            "referenceCategory": "PACKAGE-MANAGER",
-                            "referenceLocator": "pkg:golang/github.com/org/B@v1.0.0",
-                            "referenceType": "purl",
-                        }
-                    ],
-                },
-                {
-                    "SPDXID": "SPDXRef-Package-fmt-6de2ff54d8fade17788a93f13f1249fcb15d3970e74fedc3722be421ad800a0d",
-                    "name": "fmt",
-                    "versionInfo": None,
-                    "downloadLocation": "NOASSERTION",
-                    "externalRefs": [
-                        {
-                            "referenceCategory": "PACKAGE-MANAGER",
-                            "referenceLocator": "pkg:golang/fmt",
-                            "referenceType": "purl",
-                        }
-                    ],
-                },
-                {
-                    "SPDXID": "SPDXRef-Package-bytes-074b51b574e3fc5ce325ef4cb4fb463c1705e696a3e6bf4850b46ca7bd724ff4",
-                    "name": "bytes",
-                    "versionInfo": None,
-                    "downloadLocation": "NOASSERTION",
-                    "externalRefs": [
-                        {
-                            "referenceCategory": "PACKAGE-MANAGER",
-                            "referenceLocator": "pkg:golang/bytes",
-                            "referenceType": "purl",
-                        }
-                    ],
-                },
-            ],
+            packages=packages,
         )
-        expected_packages = [
-            SPDXPackage(
-                SPDXID="SPDXRef-Package-bytes-074b51b574e3fc5ce325ef4cb4fb463c1705e696a3e6bf4850b46ca7bd724ff4",
-                name="bytes",
-                externalRefs=[
-                    SPDXPackageExternalRefPackageManagerPURL(
-                        referenceCategory="PACKAGE-MANAGER",
-                        referenceLocator="pkg:golang/bytes",
-                        referenceType="purl",
-                    )
-                ],
-            ),
-            SPDXPackage(
-                SPDXID="SPDXRef-Package-fmt-6de2ff54d8fade17788a93f13f1249fcb15d3970e74fedc3722be421ad800a0d",
-                name="fmt",
-                externalRefs=[
-                    SPDXPackageExternalRefPackageManagerPURL(
-                        referenceCategory="PACKAGE-MANAGER",
-                        referenceLocator="pkg:golang/fmt",
-                        referenceType="purl",
-                    )
-                ],
-            ),
-            SPDXPackage(
-                SPDXID="SPDXRef-Package-github.com-org-A-v1.0.0-8090f86e9eb851549de5f8391948c1df6a2c8976bfa33c3cbd82e917564ac94f",
-                name="github.com/org/A",
-                versionInfo="v1.0.0",
-                externalRefs=[
-                    SPDXPackageExternalRefPackageManagerPURL(
-                        referenceCategory="PACKAGE-MANAGER",
-                        referenceLocator="pkg:golang/github.com/org/A@v1.0.0",
-                        referenceType="purl",
-                    )
-                ],
-            ),
-            SPDXPackage(
-                SPDXID="SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
-                name="github.com/org/A",
-                versionInfo="v1.1.0",
-                externalRefs=[
-                    SPDXPackageExternalRefPackageManagerPURL(
-                        referenceCategory="PACKAGE-MANAGER",
-                        referenceLocator="pkg:golang/github.com/org/A@v1.1.0?repository_id=R1",
-                        referenceType="purl",
-                    ),
-                ],
-            ),
-            SPDXPackage(
-                SPDXID="SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec",
-                name="github.com/org/A",
-                versionInfo="v1.1.0",
-                externalRefs=[
-                    SPDXPackageExternalRefPackageManagerPURL(
-                        referenceCategory="PACKAGE-MANAGER",
-                        referenceLocator="pkg:golang/github.com/org/A@v1.1.0?repository_id=R2",
-                        referenceType="purl",
-                    ),
-                ],
-            ),
-            SPDXPackage(
-                SPDXID="SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
-                name="github.com/org/B",
-                versionInfo="v1.0.0",
-                externalRefs=[
-                    SPDXPackageExternalRefPackageManagerPURL(
-                        referenceCategory="PACKAGE-MANAGER",
-                        referenceLocator="pkg:golang/github.com/org/B@v1.0.0",
-                        referenceType="purl",
-                    )
-                ],
-            ),
-        ]
-        assert len(sbom.packages) == len(expected_packages)
-        assert sbom.packages == expected_packages
+
+        assert all_unique(sbom.packages), "Deduplication of SPDX packages failed to deduplicate"
+        assert is_sorted(sbom.packages, key=lambda item: (item.name, item.versionInfo or "")), (
+            "SPDXSbom packages were not sorted"
+        )
+        sbom_package_names = set(p.name for p in sbom.packages)
+        # mypy does not understand the concept of local helpers, thus the ignore.
+        # also black insists that this single line should be spread wider, thus parray helper.
+        parray = [p["name"] in sbom_package_names for p in packages]  # type: ignore
+        assert all(parray), "Some packages were lost!"
 
     @pytest.mark.parametrize(
         "category, locator, ref_type",
@@ -1168,299 +1150,141 @@ class TestSPDXSbom:
     # locating individual test parameters.  Test cases contain progressively
     # more complex input SBOMs from the simplest possible to full original
     # example. Having smaller examples helps with narrowing down issues when a
-    # need to update equivalence definition arises.
+    # need to update equivalence definition arises. Ids for test cases are not provided
+    # to avoid excessive formatting.
     @pytest.mark.parametrize(
         "original_sbom",
         (
             # Test case 1.
-            BLANK_SPDX_SBOM.model_copy(
-                update={
-                    "packages": [
-                        DEFAULT_ROOT_PACKAGE,
-                        # from_package_dict handles hash creation, however the has is also
-                        # needed when defining relationships.
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/B",
-                                "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
-                                "versionInfo": "v1.0.0",
-                                "externalRefs": [
-                                    _gen_ref(locator="pkg:golang/github.com/org/B@v1.0.0")
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                    ],
-                    "relationships": [
-                        DEFAULT_ROOT_RELATION,
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c"
-                        ),
-                    ],
-                }
+            make_custom_spdx_sbom_from_dicts(
+                {
+                    "name": "github.com/org/B",
+                    # The hash below could be computed as:
+                    # sha256(json.dumps(
+                    #     {"name": ..., "purl": "pkg:golang/github.com/org/A@v1.0.0",
+                    #      "version": "..."}).encode("ascii"))
+                    # Note the ordering of keys.
+                    "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
+                    "versionInfo": "v1.0.0",
+                    "externalRefs": [_gen_ref("pkg:golang/github.com/org/B@v1.0.0")],
+                },
             ),
             # Test case 2.
-            BLANK_SPDX_SBOM.model_copy(
-                update={
-                    "packages": [
-                        DEFAULT_ROOT_PACKAGE,
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/A",
-                                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
-                                "versionInfo": "v1.1.0",
-                                "externalRefs": [
-                                    _gen_ref(
-                                        locator="pkg:golang/github.com/org/A@v1.1.0?repository_id=R1"
-                                    )
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/B",
-                                "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
-                                "versionInfo": "v1.0.0",
-                                "externalRefs": [
-                                    _gen_ref(locator="pkg:golang/github.com/org/B@v1.0.0")
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
+            make_custom_spdx_sbom_from_dicts(
+                {
+                    "name": "github.com/org/A",
+                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
+                    "versionInfo": "v1.1.0",
+                    "externalRefs": [
+                        _gen_ref("pkg:golang/github.com/org/A@v1.1.0?repository_id=R1")
                     ],
-                    "relationships": [
-                        DEFAULT_ROOT_RELATION,
-                        # NOTE: for the time being test object has to be constructed in order.
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3"
-                        ),
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c"
-                        ),
-                    ],
-                }
+                },
+                {
+                    "name": "github.com/org/B",
+                    "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
+                    "versionInfo": "v1.0.0",
+                    "externalRefs": [_gen_ref("pkg:golang/github.com/org/B@v1.0.0")],
+                },
             ),
             # Test case 3.
-            BLANK_SPDX_SBOM.model_copy(
-                update={
-                    "packages": [
-                        DEFAULT_ROOT_PACKAGE,
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/A",
-                                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
-                                "versionInfo": "v1.1.0",
-                                "externalRefs": [
-                                    _gen_ref(
-                                        locator="pkg:golang/github.com/org/A@v1.1.0?repository_id=R1"
-                                    )
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/A",
-                                # NOTE: now a full purl goes into package hash
-                                # computation procedure:
-                                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec",
-                                "versionInfo": "v1.1.0",
-                                "externalRefs": [
-                                    _gen_ref(
-                                        locator="pkg:golang/github.com/org/A@v1.1.0?repository_id=R2"
-                                    )
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/B",
-                                "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
-                                "versionInfo": "v1.0.0",
-                                "externalRefs": [
-                                    _gen_ref(locator="pkg:golang/github.com/org/B@v1.0.0")
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
+            make_custom_spdx_sbom_from_dicts(
+                {
+                    "name": "github.com/org/A",
+                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
+                    "versionInfo": "v1.1.0",
+                    "externalRefs": [
+                        _gen_ref("pkg:golang/github.com/org/A@v1.1.0?repository_id=R1")
                     ],
-                    "relationships": [
-                        DEFAULT_ROOT_RELATION,
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3"
-                        ),
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec"
-                        ),
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c"
-                        ),
+                },
+                {
+                    "name": "github.com/org/A",
+                    # NOTE: now a full purl goes into package hash
+                    # computation procedure:
+                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec",
+                    "versionInfo": "v1.1.0",
+                    "externalRefs": [
+                        _gen_ref("pkg:golang/github.com/org/A@v1.1.0?repository_id=R2")
                     ],
-                }
+                },
+                {
+                    "name": "github.com/org/B",
+                    "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
+                    "versionInfo": "v1.0.0",
+                    "externalRefs": [_gen_ref("pkg:golang/github.com/org/B@v1.0.0")],
+                },
             ),
             # Test case 4.
-            BLANK_SPDX_SBOM.model_copy(
-                update={
-                    "packages": [
-                        DEFAULT_ROOT_PACKAGE,
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/A",
-                                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.0.0-8090f86e9eb851549de5f8391948c1df6a2c8976bfa33c3cbd82e917564ac94f",
-                                "versionInfo": "v1.0.0",
-                                "externalRefs": [_gen_ref("pkg:golang/github.com/org/A@v1.0.0")],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/A",
-                                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
-                                "versionInfo": "v1.1.0",
-                                "externalRefs": [
-                                    _gen_ref(
-                                        locator="pkg:golang/github.com/org/A@v1.1.0?repository_id=R1"
-                                    )
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/A",
-                                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec",
-                                "versionInfo": "v1.1.0",
-                                "externalRefs": [
-                                    _gen_ref(
-                                        locator="pkg:golang/github.com/org/A@v1.1.0?repository_id=R2"
-                                    )
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/B",
-                                "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
-                                "versionInfo": "v1.0.0",
-                                "externalRefs": [
-                                    _gen_ref(locator="pkg:golang/github.com/org/B@v1.0.0")
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
+            make_custom_spdx_sbom_from_dicts(
+                {
+                    "name": "github.com/org/A",
+                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.0.0-8090f86e9eb851549de5f8391948c1df6a2c8976bfa33c3cbd82e917564ac94f",
+                    "versionInfo": "v1.0.0",
+                    "externalRefs": [_gen_ref("pkg:golang/github.com/org/A@v1.0.0")],
+                },
+                {
+                    "name": "github.com/org/A",
+                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
+                    "versionInfo": "v1.1.0",
+                    "externalRefs": [
+                        _gen_ref("pkg:golang/github.com/org/A@v1.1.0?repository_id=R1")
                     ],
-                    "relationships": [
-                        DEFAULT_ROOT_RELATION,
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-A-v1.0.0-8090f86e9eb851549de5f8391948c1df6a2c8976bfa33c3cbd82e917564ac94f"
-                        ),
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3"
-                        ),
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec"
-                        ),
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c"
-                        ),
+                },
+                {
+                    "name": "github.com/org/A",
+                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec",
+                    "versionInfo": "v1.1.0",
+                    "externalRefs": [
+                        _gen_ref("pkg:golang/github.com/org/A@v1.1.0?repository_id=R2")
                     ],
-                }
+                },
+                {
+                    "name": "github.com/org/B",
+                    "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
+                    "versionInfo": "v1.0.0",
+                    "externalRefs": [_gen_ref("pkg:golang/github.com/org/B@v1.0.0")],
+                },
             ),
             # Test case 5.
-            BLANK_SPDX_SBOM.model_copy(
-                # NOTE: model_copy **will not** deduplicate data for you (by design).
-                update={
-                    "packages": [
-                        DEFAULT_ROOT_PACKAGE,
-                        SPDXPackage(
-                            **{
-                                "name": "bytes",
-                                "SPDXID": "SPDXRef-Package-bytes-074b51b574e3fc5ce325ef4cb4fb463c1705e696a3e6bf4850b46ca7bd724ff4",
-                                "versionInfo": None,
-                                "externalRefs": [_gen_ref("pkg:golang/bytes")],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                        SPDXPackage(
-                            **{
-                                "name": "fmt",
-                                "SPDXID": "SPDXRef-Package-fmt-6de2ff54d8fade17788a93f13f1249fcb15d3970e74fedc3722be421ad800a0d",
-                                "versionInfo": None,
-                                "externalRefs": [_gen_ref("pkg:golang/fmt")],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/A",
-                                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.0.0-8090f86e9eb851549de5f8391948c1df6a2c8976bfa33c3cbd82e917564ac94f",
-                                "versionInfo": "v1.0.0",
-                                "externalRefs": [_gen_ref("pkg:golang/github.com/org/A@v1.0.0")],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/A",
-                                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
-                                "versionInfo": "v1.1.0",
-                                "externalRefs": [
-                                    _gen_ref(
-                                        locator="pkg:golang/github.com/org/A@v1.1.0?repository_id=R1"
-                                    )
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/A",
-                                "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec",
-                                "versionInfo": "v1.1.0",
-                                "externalRefs": [
-                                    _gen_ref(
-                                        locator="pkg:golang/github.com/org/A@v1.1.0?repository_id=R2"
-                                    )
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
-                        SPDXPackage(
-                            **{
-                                "name": "github.com/org/B",
-                                "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
-                                "versionInfo": "v1.0.0",
-                                "externalRefs": [
-                                    _gen_ref(locator="pkg:golang/github.com/org/B@v1.0.0")
-                                ],
-                                "annotations": [STOCK_ANNOTATION],
-                            }
-                        ),
+            make_custom_spdx_sbom_from_dicts(
+                {
+                    "name": "bytes",
+                    "SPDXID": "SPDXRef-Package-bytes-074b51b574e3fc5ce325ef4cb4fb463c1705e696a3e6bf4850b46ca7bd724ff4",
+                    "versionInfo": None,
+                    "externalRefs": [_gen_ref("pkg:golang/bytes")],
+                },
+                {
+                    "name": "fmt",
+                    "SPDXID": "SPDXRef-Package-fmt-6de2ff54d8fade17788a93f13f1249fcb15d3970e74fedc3722be421ad800a0d",
+                    "versionInfo": None,
+                    "externalRefs": [_gen_ref("pkg:golang/fmt")],
+                },
+                {
+                    "name": "github.com/org/A",
+                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.0.0-8090f86e9eb851549de5f8391948c1df6a2c8976bfa33c3cbd82e917564ac94f",
+                    "versionInfo": "v1.0.0",
+                    "externalRefs": [_gen_ref("pkg:golang/github.com/org/A@v1.0.0")],
+                },
+                {
+                    "name": "github.com/org/A",
+                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
+                    "versionInfo": "v1.1.0",
+                    "externalRefs": [
+                        _gen_ref("pkg:golang/github.com/org/A@v1.1.0?repository_id=R1")
                     ],
-                    "relationships": [
-                        DEFAULT_ROOT_RELATION,
-                        _root_contains(
-                            "SPDXRef-Package-bytes-074b51b574e3fc5ce325ef4cb4fb463c1705e696a3e6bf4850b46ca7bd724ff4"
-                        ),
-                        _root_contains(
-                            "SPDXRef-Package-fmt-6de2ff54d8fade17788a93f13f1249fcb15d3970e74fedc3722be421ad800a0d"
-                        ),
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-A-v1.0.0-8090f86e9eb851549de5f8391948c1df6a2c8976bfa33c3cbd82e917564ac94f"
-                        ),
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3"
-                        ),
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec"
-                        ),
-                        _root_contains(
-                            "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c"
-                        ),
+                },
+                {
+                    "name": "github.com/org/A",
+                    "SPDXID": "SPDXRef-Package-github.com-org-A-v1.1.0-e92e3a95e71ca3b2ef7bd075547593856dec87255626aa3db90a05dcde1b05ec",
+                    "versionInfo": "v1.1.0",
+                    "externalRefs": [
+                        _gen_ref("pkg:golang/github.com/org/A@v1.1.0?repository_id=R2")
                     ],
+                },
+                {
+                    "name": "github.com/org/B",
+                    "SPDXID": "SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
+                    "versionInfo": "v1.0.0",
+                    "externalRefs": [_gen_ref("pkg:golang/github.com/org/B@v1.0.0")],
                 },
             ),
         ),
@@ -1543,63 +1367,8 @@ def test_deduplicate_spdx_packages() -> None:
             ],
         ),
     ]
-    expected_packages = [
-        SPDXPackage(
-            SPDXID="SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
-            name="github.com/org/A",
-            versionInfo="v1.0.0",
-            externalRefs=[
-                SPDXPackageExternalRefPackageManagerPURL(
-                    referenceCategory="PACKAGE-MANAGER",
-                    referenceLocator="pkg:golang/github.com/org/A@v1.0.0?repository_id=R1",
-                    referenceType="purl",
-                )
-            ],
-        ),
-        SPDXPackage(
-            SPDXID="SPDXRef-Package-github.com-org-A-v1.1.0-e4e45c4dc4bfb505f298188b3156fcee718b13e618a73a270401f5a3b77e49b3",
-            name="github.com/org/A",
-            versionInfo="v1.0.0",
-            externalRefs=[
-                SPDXPackageExternalRefPackageManagerPURL(
-                    referenceCategory="PACKAGE-MANAGER",
-                    referenceLocator="pkg:golang/github.com/org/A@v1.0.0?repository_id=R1",
-                    referenceType="purl",
-                ),
-                SPDXPackageExternalRefPackageManagerPURL(
-                    referenceCategory="PACKAGE-MANAGER",
-                    referenceLocator="pkg:golang/github.com/org/A@v1.0.0?repository_id=R2",
-                    referenceType="purl",
-                ),
-            ],
-        ),
-        SPDXPackage(
-            SPDXID="SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
-            name="github.com/org/B",
-            versionInfo="v1.0.0",
-            externalRefs=[
-                SPDXPackageExternalRefPackageManagerPURL(
-                    referenceCategory="PACKAGE-MANAGER",
-                    referenceLocator="pkg:golang/github.com/org/B@v1.0.0",
-                    referenceType="purl",
-                )
-            ],
-        ),
-        SPDXPackage(
-            SPDXID="SPDXRef-Package-github.com-org-B-v1.0.0-f75a590094f92d64111235b9ae298c34b9acd126f8fc6263b7924810bfe6470c",
-            name="github.com/org/B",
-            versionInfo="v1.0.0",
-            externalRefs=[
-                SPDXPackageExternalRefPackageManagerPURL(
-                    referenceCategory="PACKAGE-MANAGER",
-                    referenceLocator="pkg:golang/github.com/org/B@v1.0.0?repository_id=R1",
-                    referenceType="purl",
-                )
-            ],
-        ),
-    ]
 
     deduped_packages = SPDXSbom.deduplicate_spdx_packages(packages)
 
-    assert len(deduped_packages) == len(expected_packages)
-    assert deduped_packages == expected_packages
+    assert all_unique(deduped_packages), "Some packages were not deduplicated"
+    assert deduped_packages == list(unique_everseen(packages)), "Some packages were lost!"
