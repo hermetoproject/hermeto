@@ -4,7 +4,6 @@ from unittest import mock
 
 import aiohttp
 import pytest
-from git.repo import Repo
 from pydantic import HttpUrl, SecretStr
 
 from hermeto.core.constants import Mode
@@ -44,26 +43,30 @@ def test_get_main_package_name_and_version(rooted_tmp_path: RootedPath) -> None:
     assert version == "0.2.0"
 
 
-def test_get_main_package_name_and_version_from_repo(rooted_tmp_path_repo: RootedPath) -> None:
-    repo = Repo(rooted_tmp_path_repo)
-    repo.create_remote("origin", "git@github.com:user/example.git")
+@mock.patch("hermeto.core.package_managers.bundler.main.get_repo_id")
+def test_get_main_package_name_and_version_from_repo(
+    mock_get_repo_id: mock.Mock, rooted_tmp_path: RootedPath
+) -> None:
+    mock_get_repo_id.return_value.parsed_origin_url.path = "/user/example.git"
 
-    name, version = _get_main_package_name_and_version(
-        package_dir=rooted_tmp_path_repo, path_deps=[]
-    )
+    name, version = _get_main_package_name_and_version(package_dir=rooted_tmp_path, path_deps=[])
 
     assert name == "example"
     assert version is None
+    mock_get_repo_id.assert_called_once_with(rooted_tmp_path.root)
 
 
+@mock.patch("hermeto.core.package_managers.bundler.main.get_repo_id")
 def test_get_main_package_name_and_version_from_repo_without_origin(
-    rooted_tmp_path_repo: RootedPath,
-    caplog: pytest.LogCaptureFixture,
+    mock_get_repo_id: mock.Mock,
+    rooted_tmp_path: RootedPath,
 ) -> None:
+    mock_get_repo_id.side_effect = UnsupportedFeature("missing origin")
     with pytest.raises(PackageRejected) as exc_info:
-        _get_main_package_name_and_version(package_dir=rooted_tmp_path_repo, path_deps=[])
+        _get_main_package_name_and_version(package_dir=rooted_tmp_path, path_deps=[])
 
     assert "Failed to extract package name from origin remote" in exc_info.value.friendly_msg()
+    mock_get_repo_id.assert_called_once_with(rooted_tmp_path.root)
 
 
 def test_prepare_for_hermetic_build_injects_necessary_variable_into_empty_config(
