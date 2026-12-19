@@ -263,13 +263,12 @@ def test_get_workspace_packages(rooted_tmp_path: RootedPath) -> None:
     assert output == expected
 
 
-def test_package_purl(rooted_tmp_path_repo: RootedPath) -> None:
-    repo = git.Repo(rooted_tmp_path_repo)
-    repo.create_remote("origin", "https://github.com/org/repo.git")
-
-    example_repo_id = get_repo_id(repo)
-    example_vcs_url = example_repo_id.as_vcs_url_qualifier()
-    purl_vcs_url = quote(example_vcs_url, safe=":/")
+@mock.patch("hermeto.core.package_managers.javascript.yarn_classic.resolver.get_vcs_qualifiers")
+def test_package_purl(mock_get_vcs_qualifiers: mock.Mock, rooted_tmp_path: RootedPath) -> None:
+    commit = "0123456789abcdef0123456789abcdef01234567"
+    repo_url = "https://github.com/org/repo.git"
+    mock_get_vcs_qualifiers.return_value = {"vcs_url": f"git+{repo_url}@{commit}"}
+    purl_vcs_url = f"git%2B{repo_url}%40{commit}"
 
     example_sri_integrity = "sha512-GRaAEriuT4zp9N4p1i8BDBYmEyfo+xQ3yHjJU4eiK5NDa1RmUZG+unZABUTK4/Ox/M+GaHwb6Ow8rUITrtjszA=="
     example_checksum = ChecksumInfo.from_sri(example_sri_integrity)
@@ -297,7 +296,7 @@ def test_package_purl(rooted_tmp_path_repo: RootedPath) -> None:
             GitPackage(
                 name="git-pkg",
                 version="3.0.0",
-                url=f"https://github.com/org/repo.git#{repo.head.commit.hexsha}",
+                url=f"{repo_url}#{commit}",
             ),
             f"pkg:npm/git-pkg@3.0.0?vcs_url={purl_vcs_url}",
         ),
@@ -313,7 +312,7 @@ def test_package_purl(rooted_tmp_path_repo: RootedPath) -> None:
             FilePackage(
                 name="file-pkg",
                 version="5.0.0",
-                path=rooted_tmp_path_repo.join_within_root("path/to/package"),
+                path=rooted_tmp_path.join_within_root("path/to/package"),
             ),
             f"pkg:npm/file-pkg@5.0.0?vcs_url={purl_vcs_url}#path/to/package",
         ),
@@ -321,7 +320,7 @@ def test_package_purl(rooted_tmp_path_repo: RootedPath) -> None:
             WorkspacePackage(
                 name="workspace-pkg",
                 version="6.0.0",
-                path=rooted_tmp_path_repo.join_within_root("workspace/package"),
+                path=rooted_tmp_path.join_within_root("workspace/package"),
             ),
             f"pkg:npm/workspace-pkg@6.0.0?vcs_url={purl_vcs_url}#workspace/package",
         ),
@@ -329,7 +328,7 @@ def test_package_purl(rooted_tmp_path_repo: RootedPath) -> None:
             LinkPackage(
                 name="link-pkg",
                 version="7.0.0",
-                path=rooted_tmp_path_repo.join_within_root("link/to/package"),
+                path=rooted_tmp_path.join_within_root("link/to/package"),
             ),
             f"pkg:npm/link-pkg@7.0.0?vcs_url={purl_vcs_url}#link/to/package",
         ),
