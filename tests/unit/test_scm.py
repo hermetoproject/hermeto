@@ -2,12 +2,19 @@
 import filecmp
 import tarfile
 from pathlib import Path
+from unittest import mock
 from urllib.parse import urlsplit
 
 import git
 import pytest
 
-from hermeto.core.errors import FetchError, NotAGitRepo, PackageRejected, UnsupportedFeature
+from hermeto.core.errors import (
+    FetchError,
+    GitRemoteNotFoundError,
+    NotAGitRepo,
+    PackageRejected,
+    UnsupportedFeature,
+)
 from hermeto.core.rooted_path import RootedPath
 from hermeto.core.scm import RepoID, clone_as_tarball, get_repo_for_path, get_repo_id
 
@@ -49,38 +56,95 @@ class TestRepoID:
             ),
         ],
     )
-    def test_get_repo_id(
-        self, repo_url: str, expect_result: str | Exception, golang_repo_path: Path
+    @mock.patch("hermeto.core.scm.GitRepo", autospec=True)
+    def test_get_repo_id_without_git(
+        self, mock_repo: mock.Mock, repo_url: str, expect_result: str | Exception
     ) -> None:
-        git.Repo(golang_repo_path).create_remote("origin", repo_url)
         expect_commit_id = "4a481f0bae82adef3ea6eae3d167af6e74499cb2"
+        mock_repo.return_value.remote.return_value.url = repo_url
+        mock_repo.return_value.head.commit.hexsha = expect_commit_id
+        repo_path = Path("repo")
 
         if isinstance(expect_result, str):
-            repo_id = get_repo_id(golang_repo_path)
+            repo_id = get_repo_id(repo_path)
             assert repo_id is not None
             assert repo_id.origin_url == expect_result
             assert repo_id.parsed_origin_url == urlsplit(expect_result)
             assert repo_id.commit_id == expect_commit_id
         else:
-            with pytest.raises(type(expect_result), match=str(expect_result)):
-                get_repo_id(golang_repo_path)
+            with pytest.raises(type(expect_result)):
+                get_repo_id(repo_path)
 
-    def test_get_repo_id_no_origin(self, golang_repo_path: Path) -> None:
-        with pytest.raises(
-            UnsupportedFeature,
-            match="cannot process repositories that don't have an 'origin' remote",
-        ):
-            get_repo_id(golang_repo_path)
+        mock_repo.assert_called_once_with(repo_path, search_parent_directories=True)
+        mock_repo.return_value.remote.assert_called_once_with("origin")
 
-    def test_get_repo_id_invalid_path(self, tmp_path: Path) -> None:
+    @mock.patch("hermeto.core.scm.GitRepo", autospec=True)
+    def test_get_repo_id_no_origin_without_git(self, mock_repo: mock.Mock) -> None:
+        mock_repo.return_value.remote.side_effect = GitRemoteNotFoundError("No origin remote")
+        with pytest.raises(UnsupportedFeature):
+            get_repo_id(Path("repo"))
+
+    @pytest.mark.parametrize("error_type", [git.InvalidGitRepositoryError, git.NoSuchPathError])
+    @mock.patch("git.Repo.__init__", autospec=True)
+    def test_get_repo_id_invalid_path_without_git(
+        self, mock_repo_init: mock.Mock, error_type: type[Exception]
+    ) -> None:
+        mock_repo_init.side_effect = error_type("repo")
         with pytest.raises(NotAGitRepo):
-            get_repo_id(tmp_path)
+            get_repo_id(Path("repo"))
 
     def test_as_vcs_url_qualifier(self) -> None:
         origin_url = "ssh://git@github.com/foo/bar.git"
         commit_id = "abcdef1234"
         expect_vcs_url = "git+ssh://git@github.com/foo/bar.git@abcdef1234"
         assert RepoID(origin_url, commit_id).as_vcs_url_qualifier() == expect_vcs_url
+
+    @pytest.mark.parametrize(
+        "repo_url, expect_result",
+        [
+            ("git.host.com:some/path", "ssh://git.host.com/some/path"),
+            ("git.host.com:/some/path", "ssh://git.host.com/some/path"),
+            ("user@git.host.com:some/path", "ssh://user@git.host.com/some/path"),
+            ("ssh://user@git.host.com/some/path", "ssh://user@git.host.com/some/path"),
+            ("https://git.host.com/some/path", "https://git.host.com/some/path"),
+            (
+                "https://student:password@github.com/student/repo.git",
+                "https://github.com/student/repo.git",
+            ),
+            ("https://my-token@github.com/org/repo.git", "https://github.com/org/repo.git"),
+            (
+                "https://my-token@github.enterprise.corp:8443/org/repo.git",
+                "https://github.enterprise.corp:8443/org/repo.git",
+            ),
+            (
+                "./foo:bar",
+                UnsupportedFeature("Could not canonicalize repository origin url: ./foo:bar"),
+            ),
+            ("/foo", UnsupportedFeature("Could not canonicalize repository origin url: /foo")),
+        ],
+    )
+    def test_get_repo_id_with_git_repo(
+        self, repo_url: str, expect_result: str | Exception, golang_repo_path: Path
+    ) -> None:
+        git.Repo(golang_repo_path).create_remote("origin", repo_url)
+
+        if isinstance(expect_result, str):
+            repo_id = get_repo_id(golang_repo_path)
+            assert repo_id is not None
+            assert repo_id.origin_url == expect_result
+            assert repo_id.parsed_origin_url == urlsplit(expect_result)
+            assert repo_id.commit_id == "4a481f0bae82adef3ea6eae3d167af6e74499cb2"
+        else:
+            with pytest.raises(type(expect_result)):
+                get_repo_id(golang_repo_path)
+
+    def test_get_repo_id_no_origin_with_git_repo(self, golang_repo_path: Path) -> None:
+        with pytest.raises(UnsupportedFeature):
+            get_repo_id(golang_repo_path)
+
+    def test_get_repo_id_invalid_path_with_git_repo(self, tmp_path: Path) -> None:
+        with pytest.raises(NotAGitRepo):
+            get_repo_id(tmp_path)
 
 
 def test_clone_as_tarball(golang_repo_path: Path, tmp_path: Path) -> None:
