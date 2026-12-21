@@ -39,7 +39,7 @@ class TestColoredFormatter:
         ],
     )
     def test_all_levels_have_color_mapping(self, level: int, expected_color: str) -> None:
-        fmt = ColoredFormatter(FMT, stream=FakeTTY())
+        fmt = ColoredFormatter(FMT, color=True)
         result = fmt.format(_make_record(level))
         level_name = logging.getLevelName(level)
         assert f"{expected_color}{level_name}{RESET}" in result
