@@ -2,6 +2,7 @@
 import os
 import textwrap
 from collections.abc import Iterator
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -60,6 +61,15 @@ GO_CMD_PATH = "/usr/bin/go"
 # See: https://gitpython.readthedocs.io/en/stable/reference.html#git.diff.Diff.change_type
 DIFF_ADDED = "A"
 DIFF_MODIFIED = "M"
+
+COMMIT_DATE = datetime(2024, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+COMMIT_TIMESTAMP = "20240102030405"
+# One tag list per commit, ordered oldest to newest, ending at HEAD.
+TagHistory = list[list[str]]
+# Names of tags that should be annotated while other tags remain lightweight.
+AnnotatedTagNames = frozenset[str]
+# One commit date per history entry, ordered oldest to newest.
+CommitDates = list[datetime]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -622,135 +632,208 @@ def test_deduplicate_resolved_modules() -> None:
     assert set(dedup_modules) == expect_dedup_modules
 
 
+def _create_tagged_repo(
+    path: Path,
+    history: TagHistory,
+    tag_message: str | None,
+    annotated_tag_names: AnnotatedTagNames = frozenset(),
+    commit_dates: CommitDates | None = None,
+) -> GitRepo:
+    """Create a linear repository with one commit per history entry, tagged with its tags."""
+    repo = git.Repo.init(path)
+    repo.git.config("user.name", "user")
+    repo.git.config("user.email", "user@example.com")
+
+    for index, tags in enumerate(history):
+        commit_date = commit_dates[index] if commit_dates is not None else COMMIT_DATE
+        repo.index.commit(f"commit {index}", author_date=commit_date, commit_date=commit_date)
+        for tag in tags:
+            message = "release" if tag in annotated_tag_names else tag_message
+            repo.create_tag(tag, message=message, env=GIT_PRISTINE_ENV)
+
+    return GitRepo(path)
+
+
+@pytest.mark.parametrize("tag_message", [None, "release"], ids=["lightweight", "annotated"])
 @pytest.mark.parametrize(
-    "module_suffix, ref, expected, subpath",
-    (
-        # First commit with no tag
-        (
-            "",
-            "78510c591e2be635b010a52a7048b562bad855a3",
-            "v0.0.0-20191107200220-78510c591e2b",
-            None,
+    "module_name, subpath, history, expected",
+    [
+        pytest.param("example.com/m", ".", [["v1.0.0"]], "v1.0.0", id="semver_tag"),
+        pytest.param("example.com/m/v2", ".", [["v1.0.0"], ["v2.1.0"]], "v2.1.0", id="v2_tag"),
+        pytest.param(
+            "example.com/m/v2", ".", [["v2.2.0-alpha"]], "v2.2.0-alpha", id="prerelease_tag"
         ),
-        # No prior tag at all
-        (
-            "",
-            "5a6e50a1f0e3ce42959d98b3c3a2619cb2516531",
-            "v0.0.0-20191107202433-5a6e50a1f0e3",
-            None,
+        pytest.param(
+            "example.com/m/v2",
+            ".",
+            [["v2.2.1", "v2.2.2", "v2.2.5"]],
+            "v2.2.5",
+            id="highest_of_multiple_tags",
         ),
-        # Only a non-semver tag (v1)
-        (
-            "",
-            "7911d393ab186f8464884870fcd0213c36ecccaf",
-            "v0.0.0-20191107202444-7911d393ab18",
-            None,
+        pytest.param(
+            "example.com/m/v2",
+            ".",
+            [["v2.10.0", "v2.9.0"]],
+            "v2.10.0",
+            id="semver_order_not_alphabetical",
         ),
-        # Directly maps to a semver tag (v1.0.0)
-        ("", "d1b74311a7bf590843f3b58bf59ab047a6f771ae", "v1.0.0", None),
-        # One commit after a semver tag (v1.0.0)
-        (
-            "",
-            "e92462c73bbaa21540f7385e90cb08749091b66f",
-            "v1.0.1-0.20191107202936-e92462c73bba",
-            None,
+        pytest.param(
+            "example.com/m/v2",
+            ".",
+            [["v2.2.0", "v2.2.0-alpha"]],
+            "v2.2.0",
+            id="release_over_prerelease",
         ),
-        # A semver tag (v2.0.0) without the corresponding go.mod bump, which happens after a v1.0.0
-        # semver tag
-        (
-            "",
-            "61fe6324077c795fc81b602ee27decdf4a4cf908",
-            "v1.0.1-0.20191107202953-61fe6324077c",
-            None,
+        pytest.param(
+            "example.com/m/v2", ".", [["v2.5.0", "v9.5.0"]], "v2.5.0", id="wrong_major_ignored"
         ),
-        # A semver tag (v2.1.0) after the go.mod file was bumped
-        ("/v2", "39006a0b5b0654a299cc43f71e0dc1aa50c2bc72", "v2.1.0", None),
-        # A pre-release semver tag (v2.2.0-alpha)
-        ("/v2", "0b3468852566617379215319c0f4dfe7f5948a8f", "v2.2.0-alpha", None),
-        # Two commits after a pre-release semver tag (v2.2.0-alpha)
-        (
-            "/v2",
-            "863073fae6efd5e04bb972a05db0b0706ec8276e",
-            "v2.2.0-alpha.0.20191107204050-863073fae6ef",
-            None,
+        pytest.param(
+            "example.com/m/v2",
+            ".",
+            [["v2.5.0"], ["v2.0.1"]],
+            "v2.0.1",
+            id="tag_lower_than_reachable_tag",
         ),
-        # Directly maps to a semver non-annotated tag (v2.2.0)
-        ("/v2", "709b220511038f443fe1b26ac09c3e6c06c9f7c7", "v2.2.0", None),
-        # A non-semver tag (random-tag)
-        (
-            "/v2",
-            "37cea8ddd9e6b6b81c7cfbc3223ce243c078388a",
-            "v2.2.1-0.20191107204245-37cea8ddd9e6",
-            None,
-        ),
-        # The go.mod file is bumped but there is no versioned commit
-        (
-            "/v2",
-            "6c7249e8c989852f2a0ee0900378d55d8e1d7fe0",
-            "v2.0.0-20191108212303-6c7249e8c989",
-            None,
-        ),
-        # Three semver annotated tags on the same commit
-        ("/v2", "a77e08ced4d6ae7d9255a1a2e85bd3a388e61181", "v2.2.5", None),
-        # A non-annotated semver tag and an annotated semver tag
-        ("/v2", "bf2707576336626c8bbe4955dadf1916225a6a60", "v2.3.3", None),
-        # Two non-annotated semver tags
-        ("/v2", "729d0e6d60317bae10a71fcfc81af69a0f6c07be", "v2.4.1", None),
-        # Two semver tags, with one having the wrong major version and the other with the correct
-        # major version
-        ("/v2", "3decd63971ed53a5b7ff7b2ca1e75f3915e99cf2", "v2.5.0", None),
-        # A semver tag that is incorrectly lower then the preceding semver tag
-        ("/v2", "0dd249ad59176fee9b5451c2f91cc859e5ddbf45", "v2.0.1", None),
-        # A commit after the incorrect lower semver tag
-        (
-            "/v2",
-            "2883f3ddbbc811b112ff1fe51ba2ee7596ddbf24",
-            "v2.5.1-0.20191118190931-2883f3ddbbc8",
-            None,
-        ),
-        # Newest semver tag is applied to a submodule, but the root module is being processed
-        (
-            "/v2",
-            "f3ee3a4a394fb44b055ed5710b8145e6e98c0d55",
-            "v2.5.1-0.20211209210936-f3ee3a4a394f",
-            None,
-        ),
-        # Submodule has a semver tag applied to it
-        ("/v2", "f3ee3a4a394fb44b055ed5710b8145e6e98c0d55", "v2.5.1", "submodule"),
-        # A commit after a submodule tag
-        (
-            "/v2",
-            "cc6c9f554c0982786ff9e077c2b37c178e46828c",
-            "v2.5.2-0.20211223131312-cc6c9f554c09",
+        pytest.param(
+            "example.com/m/v2",
             "submodule",
+            [["submodule/v2.5.1"]],
+            "v2.5.1",
+            id="submodule_tag",
         ),
-        # A commit with multiple tags in different submodules
-        ("/v2", "5401bdd8a8ebfcccd2eea9451d407a5fdae6fc76", "v2.5.3", "submodule"),
-        # Malformed semver tag, root module being processed
-        ("/v2", "4a481f0bae82adef3ea6eae3d167af6e74499cb2", "v2.6.0", None),
-        # Malformed semver tag, submodule being processed
-        ("/v2", "4a481f0bae82adef3ea6eae3d167af6e74499cb2", "v2.6.0", "submodule"),
-    ),
+        pytest.param(
+            "example.com/m/v2",
+            "submodule",
+            [["another/submodule/v2.5.4", "foo/v2.5.4", "submodule/v2.5.3"]],
+            "v2.5.3",
+            id="other_submodule_tags_ignored",
+        ),
+        pytest.param(
+            "example.com/m/v2",
+            ".",
+            [["2.6.1", "submodule/v2.6.0", "v2.6.0"]],
+            "v2.6.0",
+            id="malformed_tag_ignored_root",
+        ),
+        pytest.param(
+            "example.com/m/v2",
+            "submodule",
+            [["2.6.1", "submodule/v2.6.0", "v2.6.0"]],
+            "v2.6.0",
+            id="malformed_tag_ignored_submodule",
+        ),
+    ],
 )
-def test_get_golang_version(
-    golang_repo_path: Path,
-    module_suffix: str,
-    ref: str,
+def test_get_golang_version_from_tag(
+    tmp_path: Path,
+    module_name: str,
+    subpath: str,
+    history: TagHistory,
     expected: str,
-    subpath: str | None,
+    tag_message: str | None,
 ) -> None:
-    module_name = f"github.com/mprahl/test-golang-pseudo-versions{module_suffix}"
-
-    module_dir = RootedPath(golang_repo_path)
-    repo = GitRepo(golang_repo_path)
-    repo.git.checkout(ref)
-    version_resolver = ModuleVersionResolver(repo, repo.commit(ref))
-
-    if subpath:
-        module_dir = module_dir.join_within_root(subpath)
+    repo = _create_tagged_repo(tmp_path, history, tag_message)
+    module_dir = RootedPath(tmp_path).join_within_root(subpath)
+    version_resolver = ModuleVersionResolver(repo, repo.head.commit)
 
     version = version_resolver.get_golang_version(module_name, module_dir)
     assert version == expected
+
+
+def test_get_golang_version_from_mixed_tag_types(tmp_path: Path) -> None:
+    repo = _create_tagged_repo(
+        tmp_path,
+        [["v2.3.2", "v2.3.3"]],
+        tag_message=None,
+        annotated_tag_names=frozenset({"v2.3.2"}),
+    )
+    version_resolver = ModuleVersionResolver(repo, repo.head.commit)
+
+    version = version_resolver.get_golang_version("example.com/m/v2", RootedPath(tmp_path))
+    assert version == "v2.3.3"
+
+
+@pytest.mark.parametrize("tag_message", [None, "release"], ids=["lightweight", "annotated"])
+@pytest.mark.parametrize(
+    "module_name, subpath, history, expected_prefix",
+    [
+        pytest.param("example.com/m", ".", [[]], "v0.0.0-", id="no_tags"),
+        pytest.param("example.com/m", ".", [["v1"]], "v0.0.0-", id="non_semver_tag"),
+        pytest.param("example.com/m", ".", [["v1.0.0"], []], "v1.0.1-0.", id="after_semver_tag"),
+        pytest.param(
+            "example.com/m",
+            ".",
+            [["v1.0.0"], ["v2.0.0"]],
+            "v1.0.1-0.",
+            id="v2_tag_without_module_suffix",
+        ),
+        pytest.param(
+            "example.com/m/v2", ".", [["v1.0.0"], []], "v2.0.0-", id="v2_suffix_without_v2_tag"
+        ),
+        pytest.param(
+            "example.com/m/v2",
+            ".",
+            [["v2.2.0-alpha"], []],
+            "v2.2.0-alpha.0.",
+            id="after_prerelease_tag",
+        ),
+        pytest.param(
+            "example.com/m/v2",
+            ".",
+            [["v2.2.0-alpha"], ["v2.2.0"], ["random-tag"]],
+            "v2.2.1-0.",
+            id="random_tag",
+        ),
+        pytest.param(
+            "example.com/m/v2",
+            ".",
+            [["v2.5.0"], ["v2.0.1"], []],
+            "v2.5.1-0.",
+            id="highest_reachable_not_nearest",
+        ),
+        pytest.param(
+            "example.com/m/v2",
+            ".",
+            [["v2.5.0"], ["submodule/v2.5.1"]],
+            "v2.5.1-0.",
+            id="submodule_tag_ignored_root",
+        ),
+        pytest.param(
+            "example.com/m/v2",
+            "submodule",
+            [["submodule/v2.5.1"], []],
+            "v2.5.2-0.",
+            id="after_submodule_tag",
+        ),
+    ],
+)
+def test_get_golang_pseudo_version(
+    tmp_path: Path,
+    module_name: str,
+    subpath: str,
+    history: TagHistory,
+    expected_prefix: str,
+    tag_message: str | None,
+) -> None:
+    repo = _create_tagged_repo(tmp_path, history, tag_message)
+    module_dir = RootedPath(tmp_path).join_within_root(subpath)
+    head_commit = repo.head.commit
+    version_resolver = ModuleVersionResolver(repo, head_commit)
+
+    version = version_resolver.get_golang_version(module_name, module_dir)
+    assert version == f"{expected_prefix}{COMMIT_TIMESTAMP}-{head_commit.hexsha[:12]}"
+
+
+def test_get_golang_pseudo_version_uses_head_commit_timestamp(tmp_path: Path) -> None:
+    commit_dates = [COMMIT_DATE, COMMIT_DATE + timedelta(seconds=1)]
+    repo = _create_tagged_repo(
+        tmp_path, [["v1.0.0"], []], tag_message=None, commit_dates=commit_dates
+    )
+    head_commit = repo.head.commit
+    version_resolver = ModuleVersionResolver(repo, head_commit)
+
+    version = version_resolver.get_golang_version("example.com/m", RootedPath(tmp_path))
+    assert version == f"v1.0.1-0.20240102030406-{head_commit.hexsha[:12]}"
 
 
 def test_validate_local_replacements(tmpdir: Path) -> None:
