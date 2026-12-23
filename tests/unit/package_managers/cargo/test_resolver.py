@@ -6,7 +6,7 @@ from unittest import mock
 import pytest
 
 from hermeto.core.constants import Mode
-from hermeto.core.errors import NotAGitRepo
+from hermeto.core.errors import NotAGitRepo, PathOutsideRoot
 from hermeto.core.models.input import Request
 from hermeto.core.package_managers.cargo.resolver import (
     CargoPackage,
@@ -290,3 +290,217 @@ def test_generate_sbom_components_strict_mode_raises_without_git_repo(
 
     with pytest.raises(NotAGitRepo):
         _generate_sbom_components(rooted_tmp_path, request)
+
+
+@mock.patch("hermeto.core.package_managers.cargo.resolver.get_config")
+@mock.patch("hermeto.core.package_managers.cargo.resolver.get_repo_id")
+def test_generate_sbom_components_recognizes_workspace_members(
+    mock_get_repo_id: mock.Mock,
+    mock_get_config: mock.Mock,
+    rooted_tmp_path: RootedPath,
+) -> None:
+    """Workspace members (globs, renamed dirs, excluding ignored paths) get VCS metadata."""
+    mock_get_config.return_value.mode = Mode.STRICT
+    mock_get_config.return_value.cargo.proxy_url = None
+    mock_get_repo_id.return_value.as_vcs_url_qualifier.return_value = (
+        "git+https://github.com/example/workspace@abc1234"
+    )
+
+    write_cargo_toml(
+        rooted_tmp_path,
+        """
+        [workspace]
+        members = ["crates/*", "tools/cli"]
+        exclude = ["crates/ignored"]
+        """,
+    )
+    write_cargo_lock(
+        rooted_tmp_path,
+        """
+        version = 3
+
+        [[package]]
+        name = "crate-a"
+        version = "0.1.0"
+
+        [[package]]
+        name = "renamed-cli"
+        version = "0.2.0"
+
+        [[package]]
+        name = "ignored"
+        version = "0.1.0"
+        source = "registry+https://github.com/rust-lang/crates.io-index"
+        checksum = "deadbeef"
+        """,
+    )
+
+    for rel_dir, pkg_name in [
+        ("crates/crate-a", "crate-a"),
+        ("crates/ignored", "ignored"),
+        ("tools/cli", "renamed-cli"),
+    ]:
+        member_dir = rooted_tmp_path.join_within_root(rel_dir)
+        member_dir.path.mkdir(parents=True, exist_ok=True)
+        write_cargo_toml(
+            member_dir,
+            f"""
+            [package]
+            name = "{pkg_name}"
+            version = "0.1.0"
+            """,
+        )
+
+    output_dir = rooted_tmp_path.path / "output"
+    request = _make_request(rooted_tmp_path.path, output_dir)
+
+    components = _generate_sbom_components(rooted_tmp_path, request)
+    by_name = {c.name: c.purl for c in components}
+
+    assert by_name["crate-a"] == (
+        "pkg:cargo/crate-a@0.1.0?vcs_url=git%2Bhttps://github.com/example/workspace%40abc1234"
+        "#crates/crate-a"
+    )
+    assert by_name["renamed-cli"] == (
+        "pkg:cargo/renamed-cli@0.2.0?vcs_url=git%2Bhttps://github.com/example/workspace%40abc1234"
+        "#tools/cli"
+    )
+    # Registry dependency with the same name as an excluded member stays external.
+    assert by_name["ignored"] == "pkg:cargo/ignored@0.1.0?checksum=deadbeef"
+
+
+@mock.patch("hermeto.core.package_managers.cargo.resolver.get_config")
+@mock.patch("hermeto.core.package_managers.cargo.resolver.get_repo_id")
+def test_generate_sbom_components_workspace_in_subdirectory(
+    mock_get_repo_id: mock.Mock,
+    mock_get_config: mock.Mock,
+    rooted_tmp_path: RootedPath,
+) -> None:
+    """Workspace member subpaths are resolved relative to the repository root."""
+    mock_get_config.return_value.mode = Mode.STRICT
+    mock_get_config.return_value.cargo.proxy_url = None
+    mock_get_repo_id.return_value.as_vcs_url_qualifier.return_value = (
+        "git+https://github.com/example/monorepo@abc1234"
+    )
+
+    workspace_dir = rooted_tmp_path.join_within_root("rust")
+    workspace_dir.path.mkdir(parents=True)
+    member_dir = workspace_dir.join_within_root("crates/app")
+    member_dir.path.mkdir(parents=True)
+
+    write_cargo_toml(
+        workspace_dir,
+        """
+        [workspace]
+        members = ["crates/app"]
+        """,
+    )
+    write_cargo_toml(
+        member_dir,
+        """
+        [package]
+        name = "app"
+        version = "1.0.0"
+        """,
+    )
+    write_cargo_lock(
+        workspace_dir,
+        """
+        version = 3
+
+        [[package]]
+        name = "app"
+        version = "1.0.0"
+        """,
+    )
+
+    output_dir = rooted_tmp_path.path / "output"
+    request = Request(
+        source_dir=rooted_tmp_path.path,
+        output_dir=output_dir,
+        packages=[{"type": "cargo", "path": "rust"}],
+    )
+
+    components = _generate_sbom_components(workspace_dir, request)
+    assert components[0].purl == (
+        "pkg:cargo/app@1.0.0?vcs_url=git%2Bhttps://github.com/example/monorepo%40abc1234"
+        "#rust/crates/app"
+    )
+
+
+def test_generate_sbom_components_rejects_workspace_member_outside_root(
+    rooted_tmp_path: RootedPath,
+) -> None:
+    outside_dir = rooted_tmp_path.path.parent / "outside_crate"
+    outside_dir.mkdir(exist_ok=True)
+    write_cargo_toml(
+        rooted_tmp_path,
+        """
+        [workspace]
+        members = ["../outside_crate"]
+        """,
+    )
+    write_cargo_lock(rooted_tmp_path, _MINIMAL_CARGO_LOCK)
+    output_dir = rooted_tmp_path.path / "output"
+    request = _make_request(rooted_tmp_path.path, output_dir)
+
+    with pytest.raises(PathOutsideRoot):
+        _generate_sbom_components(rooted_tmp_path, request)
+
+
+@mock.patch("hermeto.core.package_managers.cargo.resolver.get_config")
+@mock.patch("hermeto.core.package_managers.cargo.resolver.get_repo_id")
+def test_generate_sbom_components_skips_local_match_when_registry_source_present(
+    mock_get_repo_id: mock.Mock,
+    mock_get_config: mock.Mock,
+    rooted_tmp_path: RootedPath,
+) -> None:
+    """A registry crate sharing a name with a workspace member is not misclassified as local."""
+    mock_get_config.return_value.mode = Mode.STRICT
+    mock_get_config.return_value.cargo.proxy_url = None
+    mock_get_repo_id.return_value.as_vcs_url_qualifier.return_value = (
+        "git+https://github.com/example/workspace@abc1234"
+    )
+
+    member_dir = rooted_tmp_path.join_within_root("crates/shared")
+    member_dir.path.mkdir(parents=True)
+    write_cargo_toml(
+        rooted_tmp_path,
+        """
+        [workspace]
+        members = ["crates/shared"]
+        """,
+    )
+    write_cargo_toml(
+        member_dir,
+        """
+        [package]
+        name = "shared"
+        version = "0.1.0"
+        """,
+    )
+    write_cargo_lock(
+        rooted_tmp_path,
+        """
+        version = 3
+
+        [[package]]
+        name = "shared"
+        version = "0.1.0"
+
+        [[package]]
+        name = "shared"
+        version = "2.0.0"
+        source = "registry+https://github.com/rust-lang/crates.io-index"
+        checksum = "abc123"
+        """,
+    )
+
+    output_dir = rooted_tmp_path.path / "output"
+    request = _make_request(rooted_tmp_path.path, output_dir)
+
+    components = _generate_sbom_components(rooted_tmp_path, request)
+    by_version = {c.version: c.purl for c in components}
+
+    assert "#crates/shared" in by_version["0.1.0"]
+    assert by_version["2.0.0"] == "pkg:cargo/shared@2.0.0?checksum=abc123"
