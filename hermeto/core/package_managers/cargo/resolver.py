@@ -12,7 +12,7 @@ from pydantic import HttpUrl
 
 from hermeto.core.config import get_config
 from hermeto.core.constants import Mode
-from hermeto.core.errors import NotAGitRepo, UnexpectedFormat
+from hermeto.core.errors import NotAGitRepo, PathOutsideRoot, UnexpectedFormat
 from hermeto.core.models.input import Request
 from hermeto.core.models.output import Component
 from hermeto.core.models.sbom import PROXY_COMMENT, PROXY_REF_TYPE, ExternalReference
@@ -143,11 +143,63 @@ def _resolve_main_package(package_dir: RootedPath) -> tuple[str, str | None]:
     return name, version
 
 
-def _find_local_packages(package_dir: RootedPath) -> dict[str, str]:
-    """Find local packages in the Cargo.toml file and return their subpaths."""
+# Mapping of Cargo package name to its repository-relative POSIX subpath.
+LocalPackageSubpaths = dict[str, str]
+
+
+def _resolve_workspace_globs(package_dir: RootedPath, patterns: list[str]) -> list[Path]:
+    """Expand workspace glob patterns, rejecting directories outside the repository root."""
+    repo_root = package_dir.root.resolve()
+    resolved_dirs: list[Path] = []
+
+    for pattern in patterns:
+        if Path(pattern).is_absolute():
+            raise PathOutsideRoot(str(package_dir.path), pattern, str(package_dir.root))
+
+        for match in sorted(package_dir.path.glob(pattern)):
+            resolved_match = match.resolve()
+            if not resolved_match.is_relative_to(repo_root):
+                raise PathOutsideRoot(str(package_dir.path), pattern, str(package_dir.root))
+            if resolved_match.is_dir():
+                resolved_dirs.append(resolved_match)
+
+    return resolved_dirs
+
+
+def _find_workspace_members(
+    package_dir: RootedPath, parsed_toml: dict[str, Any]
+) -> LocalPackageSubpaths:
+    """Find Cargo workspace member packages and return their repo-relative subpaths."""
+    workspace_info = parsed_toml.get("workspace", {})
+    members = workspace_info.get("members", [])
+    if not members:
+        return {}
+
+    excluded_dirs = set(_resolve_workspace_globs(package_dir, workspace_info.get("exclude", [])))
+    repo_root = package_dir.root.resolve()
+    result: LocalPackageSubpaths = {}
+
+    for member_dir in _resolve_workspace_globs(package_dir, members):
+        if member_dir in excluded_dirs:
+            continue
+
+        manifest_path = member_dir / "Cargo.toml"
+        if not manifest_path.is_file():
+            continue
+
+        member_toml = _parse_toml_project_file(manifest_path)
+        member_name = member_toml.get("package", {}).get("name")
+        if member_name:
+            result[member_name] = member_dir.relative_to(repo_root).as_posix()
+
+    return result
+
+
+def _find_local_packages(package_dir: RootedPath) -> LocalPackageSubpaths:
+    """Find local packages in Cargo.toml (workspace members, path deps, and patches)."""
     parsed_toml = _parse_toml_project_file(package_dir.path / "Cargo.toml")
 
-    result = {}
+    result = _find_workspace_members(package_dir, parsed_toml)
 
     runtime_deps = parsed_toml.get("dependencies", {})
     # Patched dependencies are used to override crates.io dependencies with local versions.
@@ -157,7 +209,7 @@ def _find_local_packages(package_dir: RootedPath) -> dict[str, str]:
     all_deps = {**runtime_deps, **patched_deps}
 
     for name, dep_info in all_deps.items():
-        if isinstance(dep_info, dict) and "path" in dep_info:
+        if isinstance(dep_info, dict) and "path" in dep_info and name not in result:
             result[name] = dep_info["path"]
 
     return result
@@ -214,7 +266,7 @@ def _generate_sbom_components(
                     ).to_component()
                 )
 
-        elif pkg_name in local_packages:
+        elif pkg_name in local_packages and pkg.get("source") is None:
             # Local packages have no other fields in the Cargo.lock file besides the name and version.
             components.append(
                 LocalCargoPackage(
