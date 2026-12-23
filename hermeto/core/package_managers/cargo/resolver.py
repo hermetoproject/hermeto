@@ -221,7 +221,15 @@ def _generate_sbom_components(
                     name=pkg_name,
                     version=pkg_version,
                     vcs_url=vcs_url,
-                    subpath=local_packages.get(pkg_name),
+                    # Without a vcs_url the subpath is dropped from the purl, so there is no
+                    # repository path to resolve, and a path outside the source is no error.
+                    subpath=(
+                        str(
+                            package_dir.join_within_root(local_packages[pkg_name]).subpath_from_root
+                        )
+                        if vcs_url is not None
+                        else None
+                    ),
                 ).to_component()
             )
         else:
