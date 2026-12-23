@@ -4,9 +4,10 @@ from typing import Any
 from unittest import mock
 
 import pytest
+from packageurl import PackageURL
 
 from hermeto.core.constants import Mode
-from hermeto.core.errors import NotAGitRepo
+from hermeto.core.errors import NotAGitRepo, PathOutsideRoot
 from hermeto.core.models.input import Request
 from hermeto.core.package_managers.cargo.resolver import (
     CargoPackage,
@@ -289,4 +290,60 @@ def test_generate_sbom_components_strict_mode_raises_without_git_repo(
     request = _make_request(rooted_tmp_path.path, output_dir)
 
     with pytest.raises(NotAGitRepo):
+        _generate_sbom_components(rooted_tmp_path, request)
+
+
+def _app_with_local_dependency(dependency_path: str) -> dict[str, Any]:
+    """Cargo files for a package `app` that depends on a local package `utils`."""
+    return {
+        "Cargo.toml": {
+            "package": {"name": "app", "version": "0.1.0"},
+            "dependencies": {"utils": {"path": dependency_path}},
+        },
+        "Cargo.lock": {
+            "package": [
+                {"name": "app", "version": "0.1.0"},
+                {"name": "utils", "version": "0.2.0"},
+            ],
+        },
+    }
+
+
+@mock.patch("hermeto.core.package_managers.cargo.resolver.get_repo_id")
+@mock.patch("hermeto.core.package_managers.cargo.resolver._parse_toml_project_file")
+def test_generate_sbom_components_local_package_subpath_is_relative_to_the_repository(
+    mock_parse_toml: mock.Mock,
+    mock_get_repo_id: mock.Mock,
+    rooted_tmp_path: RootedPath,
+) -> None:
+    """The subpath goes with a vcs_url, so it must start at the root of the repository."""
+    cargo_files = _app_with_local_dependency("../utils")
+    mock_parse_toml.side_effect = lambda path: cargo_files[path.name]
+    mock_get_repo_id.return_value.as_vcs_url_qualifier.return_value = (
+        "git+https://github.com/example/repo@abc1234"
+    )
+    request = _make_request(rooted_tmp_path.path, rooted_tmp_path.path / "output")
+
+    components = _generate_sbom_components(rooted_tmp_path.join_within_root("rust/app"), request)
+
+    purls = {c.name: PackageURL.from_string(c.purl) for c in components}
+    assert purls["utils"].subpath == "rust/utils"
+
+
+@mock.patch("hermeto.core.package_managers.cargo.resolver.get_repo_id")
+@mock.patch("hermeto.core.package_managers.cargo.resolver._parse_toml_project_file")
+def test_generate_sbom_components_local_package_outside_the_repository_raises(
+    mock_parse_toml: mock.Mock,
+    mock_get_repo_id: mock.Mock,
+    rooted_tmp_path: RootedPath,
+) -> None:
+    """With a vcs_url, a local dependency outside the repository has no valid subpath."""
+    cargo_files = _app_with_local_dependency("../outside")
+    mock_parse_toml.side_effect = lambda path: cargo_files[path.name]
+    mock_get_repo_id.return_value.as_vcs_url_qualifier.return_value = (
+        "git+https://github.com/example/repo@abc1234"
+    )
+    request = _make_request(rooted_tmp_path.path, rooted_tmp_path.path / "output")
+
+    with pytest.raises(PathOutsideRoot):
         _generate_sbom_components(rooted_tmp_path, request)
