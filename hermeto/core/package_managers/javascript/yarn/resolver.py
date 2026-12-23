@@ -286,8 +286,33 @@ class _ComponentResolver:
         self._output_dir = output_dir
         self._dev_raw_locators = dev_raw_locators
         self._tarball_vcs_url_map = tarball_vcs_url_map or {}
+        # Index resolved paths so FileLocators from workspace sub-packages (which may use
+        # relative or unnormalized paths) still match the cloned tarball's vcs_url entry.
+        self._resolved_tarball_vcs_url_map = {
+            self._resolve_tarball_key(path_str): vcs_url
+            for path_str, vcs_url in self._tarball_vcs_url_map.items()
+        }
         self._pedigree_mapping = self._get_pedigree_mapping(patch_locators)
         self._proxy_url = get_config().yarn.proxy_url
+
+    def _resolve_tarball_key(self, path_str: str) -> Path:
+        path = Path(path_str)
+        if path.is_absolute():
+            return path.resolve()
+        return (self._project.source_dir.path / path).resolve()
+
+    def _lookup_tarball_vcs_url(self, locator: FileLocator, project: Project) -> str | None:
+        raw_path = str(locator.relpath)
+        if raw_path in self._tarball_vcs_url_map:
+            return self._tarball_vcs_url_map[raw_path]
+
+        if locator.relpath.is_absolute():
+            candidate = locator.relpath.resolve()
+        else:
+            workspace_path = locator.locator.relpath
+            candidate = (project.source_dir.path / workspace_path / locator.relpath).resolve()
+
+        return self._resolved_tarball_vcs_url_map.get(candidate)
 
     def _get_pedigree_mapping(self, patch_locators: list[PatchLocator]) -> dict[Locator, Pedigree]:
         """Map locators for dependencies that get patched to their Pedigree."""
@@ -387,11 +412,13 @@ class _ComponentResolver:
             subpath = str(workspace_path)
 
         elif isinstance(package.locator, (FileLocator, LinkLocator, PortalLocator)):
-            tarball_path = (
-                str(package.locator.relpath) if isinstance(package.locator, FileLocator) else None
+            vcs_url = (
+                self._lookup_tarball_vcs_url(package.locator, project)
+                if isinstance(package.locator, FileLocator)
+                else None
             )
-            if tarball_path and tarball_path in self._tarball_vcs_url_map:
-                qualifiers["vcs_url"] = self._tarball_vcs_url_map[tarball_path]
+            if vcs_url is not None:
+                qualifiers["vcs_url"] = vcs_url
             else:
                 project_path = project.source_dir
                 workspace_path = package.locator.locator.relpath
