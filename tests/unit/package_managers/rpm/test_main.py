@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import hashlib
+import os
 import ssl
 from configparser import ConfigParser
 from pathlib import Path
@@ -20,6 +21,7 @@ from hermeto.core.models.input import SSLOptions
 from hermeto.core.models.sbom import Component, Property
 from hermeto.core.package_managers.rpm.main import (
     DEFAULT_PACKAGE_DIR,
+    _download,
     _generate_repofiles,
     _generate_sbom_components,
     _get_ssl_context,
@@ -486,3 +488,193 @@ class TestRepofile:
 def test_get_ssl_context_verify_mode(ssl_verify: bool, expected_mode: int) -> None:
     ssl_context = _get_ssl_context(SSLOptions(ssl_verify=ssl_verify))
     assert ssl_context.verify_mode is expected_mode
+
+
+def test_download_deduplicates_noarch_and_srpm_across_arches(rooted_tmp_path: RootedPath) -> None:
+    noarch_checksum = f"sha256:{hashlib.sha256(b'noarch').hexdigest()}"
+    srpm_checksum = f"sha256:{hashlib.sha256(b'srpm').hexdigest()}"
+    noarch_aarch64_url = "https://example.com/aarch64/pkg-1.0.noarch.rpm"
+    noarch_x86_64_url = "https://example.com/x86_64/pkg-1.0.noarch.rpm"
+    srpm_url = "https://example.com/source/pkg-1.0.src.rpm"
+    no_checksum_url = "https://example.com/source/common-1.0.src.rpm"
+
+    lockfile = RedhatRpmsLock.model_validate(
+        {
+            "lockfileVendor": "redhat",
+            "lockfileVersion": 1,
+            "arches": [
+                {
+                    "arch": "aarch64",
+                    "packages": [
+                        {
+                            "url": noarch_aarch64_url,
+                            "repoid": "fedora",
+                            "checksum": noarch_checksum,
+                        }
+                    ],
+                    "source": [
+                        {
+                            "url": srpm_url,
+                            "repoid": "fedora-source",
+                            "checksum": srpm_checksum,
+                        },
+                        {
+                            "url": no_checksum_url,
+                            "repoid": "fedora-source",
+                        },
+                    ],
+                },
+                {
+                    "arch": "x86_64",
+                    "packages": [
+                        {
+                            "url": noarch_x86_64_url,
+                            "repoid": "fedora",
+                            "checksum": noarch_checksum,
+                        }
+                    ],
+                    "source": [
+                        {
+                            "url": srpm_url,
+                            "repoid": "fedora-source",
+                            "checksum": srpm_checksum,
+                        },
+                        {
+                            "url": no_checksum_url,
+                            "repoid": "fedora-source",
+                        },
+                    ],
+                },
+            ],
+        }
+    )
+
+    downloaded_urls: list[str] = []
+
+    async def fake_download(files: dict[str, str], *_args: Any, **_kwargs: Any) -> None:
+        for url, dest in files.items():
+            downloaded_urls.append(url)
+            Path(dest).write_bytes(b"payload")
+
+    with mock.patch(
+        "hermeto.core.package_managers.rpm.main.async_download_files",
+        side_effect=fake_download,
+    ):
+        metadata = _download(lockfile, rooted_tmp_path)
+
+    assert downloaded_urls == [noarch_aarch64_url, srpm_url, no_checksum_url]
+    assert len(metadata) == 6
+
+    for repoid, filename in [
+        ("fedora", "pkg-1.0.noarch.rpm"),
+        ("fedora-source", "pkg-1.0.src.rpm"),
+        ("fedora-source", "common-1.0.src.rpm"),
+    ]:
+        aarch64_path = rooted_tmp_path.path / "aarch64" / repoid / filename
+        x86_64_path = rooted_tmp_path.path / "x86_64" / repoid / filename
+        assert aarch64_path.exists()
+        assert x86_64_path.exists()
+        assert os.stat(aarch64_path).st_ino == os.stat(x86_64_path).st_ino
+
+    assert metadata[rooted_tmp_path.path / "aarch64" / "fedora" / "pkg-1.0.noarch.rpm"]["url"] == (
+        noarch_aarch64_url
+    )
+    assert metadata[rooted_tmp_path.path / "x86_64" / "fedora" / "pkg-1.0.noarch.rpm"]["url"] == (
+        noarch_x86_64_url
+    )
+
+
+def test_download_falls_back_to_copy_when_hardlink_fails(rooted_tmp_path: RootedPath) -> None:
+    checksum = f"sha256:{hashlib.sha256(b'payload').hexdigest()}"
+    url = "https://example.com/source/pkg-1.0.src.rpm"
+    lockfile = RedhatRpmsLock.model_validate(
+        {
+            "lockfileVendor": "redhat",
+            "lockfileVersion": 1,
+            "arches": [
+                {
+                    "arch": "aarch64",
+                    "source": [{"url": url, "repoid": "fedora-source", "checksum": checksum}],
+                },
+                {
+                    "arch": "x86_64",
+                    "source": [{"url": url, "repoid": "fedora-source", "checksum": checksum}],
+                },
+            ],
+        }
+    )
+
+    async def fake_download(files: dict[str, str], *_args: Any, **_kwargs: Any) -> None:
+        for dest in files.values():
+            Path(dest).write_bytes(b"payload")
+
+    with (
+        mock.patch(
+            "hermeto.core.package_managers.rpm.main.async_download_files",
+            side_effect=fake_download,
+        ),
+        mock.patch("hermeto.core.package_managers.rpm.main.os.link", side_effect=OSError("EXDEV")),
+    ):
+        _download(lockfile, rooted_tmp_path)
+
+    x86_64_path = rooted_tmp_path.path / "x86_64" / "fedora-source" / "pkg-1.0.src.rpm"
+    assert x86_64_path.read_bytes() == b"payload"
+
+
+def test_download_does_not_deduplicate_same_url_with_different_checksums(
+    rooted_tmp_path: RootedPath,
+) -> None:
+    url = "https://example.com/source/pkg-1.0.src.rpm"
+    checksum_a = f"sha256:{'a' * 64}"
+    checksum_b = f"sha256:{'b' * 64}"
+    lockfile = RedhatRpmsLock.model_validate(
+        {
+            "lockfileVendor": "redhat",
+            "lockfileVersion": 1,
+            "arches": [
+                {
+                    "arch": "aarch64",
+                    "source": [{"url": url, "repoid": "fedora-source", "checksum": checksum_a}],
+                },
+                {
+                    "arch": "x86_64",
+                    "source": [{"url": url, "repoid": "fedora-source", "checksum": checksum_b}],
+                },
+            ],
+        }
+    )
+
+    downloaded_urls: list[str] = []
+
+    async def fake_download(files: dict[str, str], *_args: Any, **_kwargs: Any) -> None:
+        for file_url, dest in files.items():
+            downloaded_urls.append(file_url)
+            Path(dest).write_bytes(b"payload")
+
+    with mock.patch(
+        "hermeto.core.package_managers.rpm.main.async_download_files",
+        side_effect=fake_download,
+    ):
+        _download(lockfile, rooted_tmp_path)
+
+    assert downloaded_urls == [url, url]
+
+
+def test_verify_downloaded_caches_digest_for_hardlinked_files(tmp_path: Path) -> None:
+    src = tmp_path / "aarch64.rpm"
+    dst = tmp_path / "x86_64.rpm"
+    content = b"rpm-payload"
+    src.write_bytes(content)
+    os.link(src, dst)
+    expected = f"sha256:{hashlib.sha256(content).hexdigest()}"
+    metadata = {
+        src: {"checksum": expected, "size": len(content)},
+        dst: {"checksum": expected, "size": len(content)},
+    }
+
+    with mock.patch(
+        "hermeto.core.package_managers.rpm.main.hashlib.sha256",
+        wraps=hashlib.sha256,
+    ) as mock_hash:
+        _verify_downloaded(metadata)
+        assert mock_hash.call_count == 1

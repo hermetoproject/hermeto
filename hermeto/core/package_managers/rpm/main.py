@@ -3,7 +3,9 @@ import asyncio
 import hashlib
 import itertools
 import logging
+import os
 import shlex
+import shutil
 import ssl
 from configparser import ConfigParser
 from dataclasses import dataclass
@@ -37,6 +39,24 @@ log = logging.getLogger(__name__)
 
 DEFAULT_LOCKFILE_NAME = "rpms.lock.yaml"
 DEFAULT_PACKAGE_DIR = "deps/rpm"
+
+# Deduplication key: package checksum when available (matches identical noarch RPMs across
+# per-arch repos), falling back to download URL when checksum is omitted.
+PackageDedupKey = str
+# Cache key for avoiding re-hashing hardlinked files: (st_dev, st_ino, hash algorithm).
+FileDigestKey = tuple[int, int, str]
+
+
+def _link_or_copy(src: Path, dst: Path) -> None:
+    """Create a hardlink from src to dst, falling back to copying if linking fails."""
+    if src == dst:
+        return
+    dst.unlink(missing_ok=True)
+    try:
+        os.link(src, dst)
+    except OSError:
+        log.debug("Could not hardlink '%s' to '%s', falling back to copy.", src, dst)
+        shutil.copy2(src, dst)
 
 
 @dataclass
@@ -340,11 +360,13 @@ def _download(
     arch_filter = RPMArchitectureFilter(binary_filter)
     arches_to_process = arch_filter.validate_and_filter(lockfile.arches)
 
-    metadata = {}
+    metadata: dict[Path, Any] = {}
+    downloaded_by_key: dict[PackageDedupKey, Path] = {}
     for arch in arches_to_process:
         log.info(f"Downloading files for '{arch.arch}' architecture.")
         # files per URL for downloading packages & sources
         files: dict[str, str | PathLike[str]] = {}
+        links_to_create: list[tuple[Path, Path]] = []
         rpm_iterator = zip(itertools.repeat("rpm"), arch.packages)
         srpm_iterator = zip(itertools.repeat("srpm"), arch.source)
         mmd_iterator = zip(itertools.repeat("module_metadata"), arch.module_metadata)
@@ -358,7 +380,6 @@ def _download(
                     repoid = lockfile.generated_source_repoid
 
             dest = output_dir.join_within_root(arch.arch, repoid, Path(pkg.url).name).path
-            files[pkg.url] = str(dest)
             metadata[dest] = {
                 "repoid": pkg.repoid,
                 "url": pkg.url,
@@ -367,6 +388,14 @@ def _download(
             }
             Path.mkdir(dest.parent, parents=True, exist_ok=True)
 
+            dedup_key: PackageDedupKey = pkg.checksum if pkg.checksum is not None else pkg.url
+            if dedup_key in downloaded_by_key:
+                log.debug("Reusing already downloaded file for '%s' -> '%s'.", pkg.url, dest)
+                links_to_create.append((downloaded_by_key[dedup_key], dest))
+            else:
+                files[pkg.url] = str(dest)
+                downloaded_by_key[dedup_key] = dest
+
         asyncio.run(
             async_download_files(
                 files,
@@ -374,6 +403,8 @@ def _download(
                 ssl_context=_get_ssl_context(ssl_options=ssl_options) if ssl_options else None,
             )
         )
+        for src, dst in links_to_create:
+            _link_or_copy(src, dst)
     return metadata
 
 
@@ -393,6 +424,7 @@ def _verify_downloaded(metadata: dict[Path, Any]) -> None:
         )
 
     # check file size and checksum of downloaded files
+    verified_digests: dict[FileDigestKey, str] = {}
     for file_path, file_metadata in metadata.items():
         # size is optional
         if file_metadata["size"] is not None:
@@ -404,16 +436,23 @@ def _verify_downloaded(metadata: dict[Path, Any]) -> None:
         # checksum is optional
         if file_metadata["checksum"] is not None:
             alg, digest = file_metadata["checksum"].split(":", 1)
-            method = getattr(hashlib, alg.lower(), None)
+            normalized_alg = alg.lower()
+            method = getattr(hashlib, normalized_alg, None)
             if not callable(method):
                 raise_exception(
                     file_path, f"Unsupported hashing algorithm '{alg}' for '{file_path}'"
                 )
-            # Pass a callable with usedforsecurity=False so FIPS-restricted algorithms
-            # (e.g. md5/sha1) remain usable for integrity verification.
-            digest_fn = partial(method, usedforsecurity=False)
-            with open(file_path, "rb") as f:
-                actual_digest = hashlib.file_digest(f, digest_fn).hexdigest()
+            file_stat = file_path.stat()
+            cache_key: FileDigestKey = (file_stat.st_dev, file_stat.st_ino, normalized_alg)
+            if cache_key in verified_digests:
+                actual_digest = verified_digests[cache_key]
+            else:
+                # Pass a callable with usedforsecurity=False so FIPS-restricted algorithms
+                # (e.g. md5/sha1) remain usable for integrity verification.
+                digest_fn = partial(method, usedforsecurity=False)
+                with open(file_path, "rb") as f:
+                    actual_digest = hashlib.file_digest(f, digest_fn).hexdigest()
+                verified_digests[cache_key] = actual_digest
             if digest != actual_digest:
                 raise_exception(file_path, f"Unmatched checksum of '{file_path}' != '{digest}'")
 
