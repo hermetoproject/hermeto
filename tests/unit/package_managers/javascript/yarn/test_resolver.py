@@ -1358,3 +1358,129 @@ class TestGitPurlMapping:
         assert (
             purl == f"pkg:npm/regular-file-dep@1.0.0?vcs_url={MOCK_REPO_VCS_URL}#deps/regular.tgz"
         )
+
+    @mock.patch("hermeto.core.package_managers.javascript.yarn.resolver.get_repo_id")
+    def test_workspace_file_dep_with_relative_path_to_cloned_tarball(
+        self,
+        mock_get_repo_id: mock.Mock,
+        rooted_tmp_path: RootedPath,
+    ) -> None:
+        mock_get_repo_id.return_value = MOCK_REPO_ID
+
+        source_dir = rooted_tmp_path.re_root("source")
+        output_dir = rooted_tmp_path.re_root("output")
+        tarball_abs = output_dir.path / "deps" / "yarn" / "my-git-dep.tgz"
+        relative_from_workspace = "../../../output/deps/yarn/my-git-dep.tgz"
+        file_locator = parse_locator(
+            f"my-git-dep@file:{relative_from_workspace}::locator=app%40workspace%3Apackages%2Fapp"
+        )
+
+        project = mock_project(source_dir)
+        resolver = _ComponentResolver(
+            set(),
+            [],
+            project,
+            output_dir,
+            tarball_vcs_url_map={str(tarball_abs): GIT_VCS_URL},
+        )
+
+        resolved = _ResolvedPackage(
+            locator=file_locator, name="my-git-dep", version="1.0.0", checksum="abc123"
+        )
+        purl = resolver._generate_purl_for_package(resolved, project)
+
+        assert purl == f"pkg:npm/my-git-dep@1.0.0?vcs_url={GIT_VCS_URL_ENCODED}"
+
+    @mock.patch("hermeto.core.package_managers.javascript.yarn.resolver.get_repo_id")
+    def test_workspace_file_dep_with_unnormalized_absolute_path(
+        self,
+        mock_get_repo_id: mock.Mock,
+        rooted_tmp_path: RootedPath,
+    ) -> None:
+        mock_get_repo_id.return_value = MOCK_REPO_ID
+
+        source_dir = rooted_tmp_path.re_root("source")
+        output_dir = rooted_tmp_path.re_root("output")
+        tarball_abs = output_dir.path / "deps" / "yarn" / "my-git-dep.tgz"
+        unnormalized = output_dir.path / "deps" / "yarn" / ".." / "yarn" / "my-git-dep.tgz"
+        file_locator = parse_locator(
+            f"my-git-dep@file:{unnormalized.as_posix()}::locator=app%40workspace%3Apackages%2Fapp"
+        )
+
+        project = mock_project(source_dir)
+        resolver = _ComponentResolver(
+            set(),
+            [],
+            project,
+            output_dir,
+            tarball_vcs_url_map={str(tarball_abs): GIT_VCS_URL},
+        )
+
+        resolved = _ResolvedPackage(
+            locator=file_locator, name="my-git-dep", version="1.0.0", checksum="abc123"
+        )
+        purl = resolver._generate_purl_for_package(resolved, project)
+
+        assert purl == f"pkg:npm/my-git-dep@1.0.0?vcs_url={GIT_VCS_URL_ENCODED}"
+
+    @mock.patch("hermeto.core.package_managers.javascript.yarn.resolver.get_repo_id")
+    def test_workspace_file_dep_with_relative_map_key(
+        self,
+        mock_get_repo_id: mock.Mock,
+        rooted_tmp_path: RootedPath,
+    ) -> None:
+        mock_get_repo_id.return_value = MOCK_REPO_ID
+
+        source_dir = rooted_tmp_path.re_root("source")
+        output_dir = rooted_tmp_path.re_root("output")
+        file_locator = parse_locator(
+            "my-git-dep@file:../../deps/my-git-dep.tgz::locator=app%40workspace%3Apackages%2Fapp"
+        )
+
+        project = mock_project(source_dir)
+        resolver = _ComponentResolver(
+            set(),
+            [],
+            project,
+            output_dir,
+            tarball_vcs_url_map={"deps/my-git-dep.tgz": GIT_VCS_URL},
+        )
+
+        resolved = _ResolvedPackage(
+            locator=file_locator, name="my-git-dep", version="1.0.0", checksum="abc123"
+        )
+        purl = resolver._generate_purl_for_package(resolved, project)
+
+        assert purl == f"pkg:npm/my-git-dep@1.0.0?vcs_url={GIT_VCS_URL_ENCODED}"
+
+    @mock.patch("hermeto.core.package_managers.general.get_repo_id")
+    def test_workspace_regular_file_dep_keeps_parent_repo_vcs_url(
+        self,
+        mock_get_repo_id: mock.Mock,
+        rooted_tmp_path: RootedPath,
+    ) -> None:
+        mock_get_repo_id.return_value = MOCK_REPO_ID
+
+        source_dir = rooted_tmp_path.re_root("source")
+        output_dir = rooted_tmp_path.re_root("output")
+        file_locator = parse_locator(
+            "regular-file-dep@file:../../vendor/regular.tgz::locator=app%40workspace%3Apackages%2Fapp"
+        )
+
+        project = mock_project(source_dir)
+        resolver = _ComponentResolver(
+            set(),
+            [],
+            project,
+            output_dir,
+            tarball_vcs_url_map={str(output_dir.path / "deps" / "yarn" / "other.tgz"): GIT_VCS_URL},
+        )
+
+        resolved = _ResolvedPackage(
+            locator=file_locator, name="regular-file-dep", version="1.0.0", checksum=None
+        )
+        purl = resolver._generate_purl_for_package(resolved, project)
+
+        assert (
+            purl == f"pkg:npm/regular-file-dep@1.0.0?vcs_url={MOCK_REPO_VCS_URL}#vendor/regular.tgz"
+        )
