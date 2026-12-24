@@ -651,140 +651,92 @@ class TestFetchDeps:
             (
                 "idk",
                 [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages -> 0",
-                    "Requested backend type 'idk' doesn't match expected ones: 'bundler', 'cargo', 'generic', 'gomod', 'npm', 'pip', 'pnpm', 'rpm', 'uv', 'x-maven', 'yarn'",
+                    "Error: InvalidInput: package 1: requested backend type 'idk' doesn't match expected ones: 'bundler', 'cargo', 'generic', 'gomod', 'npm', 'pip', 'pnpm', 'rpm', 'uv', 'x-maven', 'yarn'",
                 ],
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 '[{"type": "idk"}]',
                 [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages -> 0",
-                    "Requested backend type 'idk' doesn't match expected ones: 'bundler', 'cargo', 'generic', 'gomod', 'npm', 'pip', 'pnpm', 'rpm', 'uv', 'x-maven', 'yarn'",
+                    "Error: InvalidInput: package 1: requested backend type 'idk' doesn't match expected ones: 'bundler', 'cargo', 'generic', 'gomod', 'npm', 'pip', 'pnpm', 'rpm', 'uv', 'x-maven', 'yarn'",
                 ],
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 '{"packages": [{"type": "idk"}]}',
                 [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages -> 0",
-                    "Requested backend type 'idk' doesn't match expected ones: 'bundler', 'cargo', 'generic', 'gomod', 'npm', 'pip', 'pnpm', 'rpm', 'uv', 'x-maven', 'yarn'",
+                    "Error: InvalidInput: package 1: requested backend type 'idk' doesn't match expected ones: 'bundler', 'cargo', 'generic', 'gomod', 'npm', 'pip', 'pnpm', 'rpm', 'uv', 'x-maven', 'yarn'",
                 ],
                 ExitError.ERR_INVALID_INPUT,
             ),
             # Missing package type
             (
                 "{}",
-                [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages -> 0",
-                    "Unable to extract tag using discriminator 'type'",
-                ],
+                ["Error: InvalidInput: package 1: missing the 'type' key"],
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 '[{"type": "gomod"}, {}]',
-                [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages -> 1",
-                    "Unable to extract tag using discriminator 'type'",
-                ],
+                ["Error: InvalidInput: package 2: missing the 'type' key"],
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 '{"packages": [{}]}',
-                [
-                    "1 validation error for user input",
-                    "packages -> 0",
-                    "Unable to extract tag using discriminator 'type'",
-                ],
+                ["Error: InvalidInput: package 1: missing the 'type' key"],
                 ExitError.ERR_INVALID_INPUT,
             ),
             # Invalid path
             (
                 '{"type": "gomod", "path": "/absolute"}',
-                [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages -> 0 -> gomod -> path",
-                    "Value error, path must be relative: /absolute",
-                ],
+                ["Error: InvalidInput: package 1 (gomod), path: path must be relative: /absolute"],
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 '{"type": "gomod", "path": "weird/../subpath"}',
                 [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages -> 0 -> gomod -> path",
-                    "Value error, path contains ..: weird/../subpath",
+                    "Error: InvalidInput: package 1 (gomod), path: path contains ..: weird/../subpath"
                 ],
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 '{"type": "gomod", "path": "suspicious-symlink"}',
                 [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages",
-                    "Value error, package path (a symlink?) leads outside source directory: suspicious-symlink",
+                    "Error: InvalidInput: package 1: package path (a symlink?) leads outside source directory: suspicious-symlink",
                 ],
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 '{"type": "gomod", "path": "no-such-dir"}',
                 [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages",
-                    "Value error, package path does not exist (or is not a directory): no-such-dir",
+                    "Error: InvalidInput: package 1: package path does not exist (or is not a directory): no-such-dir",
                 ],
                 ExitError.ERR_INVALID_INPUT,
             ),
             # Extra fields
             (
                 '{"type": "gomod", "what": "dunno"}',
-                [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages -> 0 -> gomod -> what",
-                    "Extra inputs are not permitted",
-                ],
+                ["Error: InvalidInput: package 1 (gomod): unknown key 'what'"],
                 ExitError.ERR_INVALID_INPUT,
             ),
             # Invalid format using 'packages' key
             (
                 '{"packages": "gomod"}',
-                [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages",
-                    "Input should be a valid list",
-                ],
+                ["Error: InvalidInput: packages: expected a list, got string"],
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 '{"packages": {"type":"gomod"}}',
-                [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages",
-                    "Input should be a valid list",
-                ],
+                ["Error: InvalidInput: packages: expected a list, got object"],
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 '{"packages": ["gomod"]}',
-                [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "packages -> 0",
-                    "Input should be a valid dictionary or object to extract fields from",
-                ],
+                ["Error: InvalidInput: package 1: expected an object, got string"],
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 '{"packages": [{"type": "gomod"}], "what": "dunno"}',
-                [
-                    "Error: InvalidInput: 1 validation error for user input",
-                    "what",
-                    "Extra inputs are not permitted",
-                ],
+                ["Error: InvalidInput: unknown key 'what'"],
                 ExitError.ERR_INVALID_INPUT,
             ),
         ],
@@ -802,6 +754,26 @@ class TestFetchDeps:
 
         for pattern in expect_error_lines:
             assert_pattern_in_output(pattern, result.output)
+
+    def test_invalid_package_values_not_shown(
+        self, tmp_cwd: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        secrets = ["hunter2-flat", "hunter2-nested", "hunter2-url"]
+        package = {
+            "type": "pip",
+            "proxy_password": secrets[0],
+            "Options": {"dnf": {"main": {"proxy_password": secrets[1]}}},
+            "index_url": f"https://user:{secrets[2]}@example.org/simple",
+        }
+
+        result = invoke_expecting_invalid_usage(
+            app, ["fetch-deps", json.dumps(package)], ExitError.ERR_INVALID_INPUT
+        )
+
+        assert any(record.levelno == logging.ERROR for record in caplog.records)
+        for secret in secrets:
+            assert secret not in result.output
+            assert secret not in caplog.text
 
     def test_invalid_input_json_file(self, tmp_cwd: Path) -> None:
         input_file = tmp_cwd.joinpath("input.json")
@@ -885,12 +857,12 @@ class TestFetchDeps:
             (["gomod", "--no-such-flag"], "No such option: --no-such-flag", ExitError.ERR_USAGE),
             (
                 ['{"packages": [{"type": "gomod"}], "flags": "not-a-list"}'],
-                "Input should be a valid list",
+                "flags: expected a list, got string",
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
                 ['{"packages": [{"type": "gomod"}], "flags": {"dict": "no-such-flag"}}'],
-                "Input should be a valid list",
+                "flags: expected a list, got object",
                 ExitError.ERR_INVALID_INPUT,
             ),
             (
