@@ -63,3 +63,64 @@ arches:
     repoid: ubi-8-appstream-rpms
     size: 59506
     checksum: sha256:f8b0c07e33ebd4bf5b9b3dea1f0c0f72acb0ea1e0bf07af663eb11b661ef49a6
+- arch: aarch64
+  packages:
+  - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi8/8/aarch64/appstream/os/Packages/a/apr-1.6.3-12.el8.aarch64.rpm
+    repoid: ubi-8-appstream-rpms
+    size: 126408
+    checksum: sha256:36a0a6f8e7a80c0fef5d4d5b16889af803597e39d6c26b9d18981d50638480f6
+    name: apr
+    evr: 1.6.3-12.el8
+    sourcerpm: apr-1.6.3-12.el8.src.rpm
+  - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi8/8/aarch64/appstream/os/Packages/a/apr-util-1.6.1-9.el8_10.1.aarch64.rpm
+    repoid: ubi-8-appstream-rpms
+    size: 107048
+    checksum: sha256:d184b64d4295106e245fd405fa8b0dbca44daab686dffbf1b43275cf75f848aa
+    name: apr-util
+    evr: 1.6.1-9.el8_10.1
+    sourcerpm: apr-util-1.6.1-9.el8_10.1.src.rpm
+  - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi8/8/aarch64/appstream/os/Packages/a/apr-util-bdb-1.6.1-9.el8_10.1.aarch64.rpm
+    repoid: ubi-8-appstream-rpms
+    size: 25208
+    checksum: sha256:315c5f5417d6157604c3c9d44421958565b09ee69d15b1e1e2f8f02a799c4627
+    name: apr-util-bdb
+    evr: 1.6.1-9.el8_10.1
+    sourcerpm: apr-util-1.6.1-9.el8_10.1.src.rpm
+  - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi8/8/aarch64/appstream/os/Packages/a/apr-util-openssl-1.6.1-9.el8_10.1.aarch64.rpm
+    repoid: ubi-8-appstream-rpms
+    size: 27068
+    checksum: sha256:51d2c50ec38c0d3e9eb20536e93f12ee23235a3b234acaa14f5fbed5be5d2be2
+    name: apr-util-openssl
+    evr: 1.6.1-9.el8_10.1
+    sourcerpm: apr-util-1.6.1-9.el8_10.1.src.rpm
+  - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi8/8/aarch64/appstream/os/Packages/h/httpd-tools-2.4.37-65.module+el8.10.0+25622+223086c1.15.aarch64.rpm
+    repoid: ubi-8-appstream-rpms
+    size: 118147
+    checksum: sha256:aa56ae197ca4bed730338f142638896384a403dad30eee7b0507f0abfdff4a7b
+    name: httpd-tools
+    evr: 2.4.37-65.module+el8.10.0+25622+223086c1.15
+    sourcerpm: httpd-2.4.37-65.module+el8.10.0+25622+223086c1.15.src.rpm
+  source:
+  - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi8/8/aarch64/appstream/source/SRPMS/Packages/a/apr-1.6.3-12.el8.src.rpm
+    repoid: ubi-8-appstream-source
+    size: 889739
+    checksum: sha256:31c1ce68fb74c6426ac6270f0f255199daffc9000897343efcdff0a41e914f9d
+    name: apr
+    evr: 1.6.3-12.el8
+  - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi8/8/aarch64/appstream/source/SRPMS/Packages/a/apr-util-1.6.1-9.el8_10.1.src.rpm
+    repoid: ubi-8-appstream-source
+    size: 469072
+    checksum: sha256:5b068821cc62aea1700212c3fe79ff6415bba46d919b95daeee4990e3d626c55
+    name: apr-util
+    evr: 1.6.1-9.el8_10.1
+  - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi8/8/aarch64/appstream/source/SRPMS/Packages/h/httpd-2.4.37-65.module+el8.10.0+25622+223086c1.15.src.rpm
+    repoid: ubi-8-appstream-source
+    size: 7387873
+    checksum: sha256:a6a30a74dae16fab9fdccbceafa42965e789f119eedbb79c3a0dfe89c378dce3
+    name: httpd
+    evr: 2.4.37-65.module+el8.10.0+25622+223086c1.15
+  module_metadata:
+  - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi8/8/aarch64/appstream/os/repodata/0f7466e053c52faec0ed6ac81b49ab573561effa883a5cff2b4e11bfe7c85b76-modules.yaml.gz
+    repoid: ubi-8-appstream-rpms
+    size: 55457
+    checksum: sha256:0f7466e053c52faec0ed6ac81b49ab573561effa883a5cff2b4e11bfe7c85b76
