@@ -34,3 +34,35 @@ arches:
         sourcerpm: vim-8.2.2637-41.el9.src.rpm
     source: []
     module_metadata: []
+  - arch: aarch64
+    packages:
+      - url: https://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/gpm-libs-1.20.7-29.el9.aarch64.rpm
+        repoid: appstream
+        size: 22098
+        checksum: sha256:5a0d1794946ea191519eed8ebf3c56ebdd6fe31d9d7ef8a466366332b0265063
+        name: gpm-libs
+        evr: 1.20.7-29.el9
+        sourcerpm: gpm-1.20.7-29.el9.src.rpm
+      - url: https://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/vim-common-8.2.2637-41.el9.aarch64.rpm
+        repoid: appstream
+        size: 7355062
+        checksum: sha256:58be96c2d46c617818e786d07e8bc1b9f9bcdae20a6a6c819c28b9af601cb1ef
+        name: vim-common
+        evr: 2:8.2.2637-41.el9
+        sourcerpm: vim-8.2.2637-41.el9.src.rpm
+      - url: https://mirror.stream.centos.org/9-stream/AppStream/aarch64/os/Packages/vim-enhanced-8.2.2637-41.el9.aarch64.rpm
+        repoid: appstream
+        size: 1783952
+        checksum: sha256:5b5be6a419030de298afc7bc3d17dbcde5b37c24a3b052d55485c945ead04929
+        name: vim-enhanced
+        evr: 2:8.2.2637-41.el9
+        sourcerpm: vim-8.2.2637-41.el9.src.rpm
+      - url: https://mirror.stream.centos.org/9-stream/BaseOS/aarch64/os/Packages/vim-filesystem-8.2.2637-41.el9.noarch.rpm
+        repoid: baseos
+        size: 16239
+        checksum: sha256:87e89ef4be6520e24dd30e68420d3037add5ac286989555fa3063f448d1e9ac0
+        name: vim-filesystem
+        evr: 2:8.2.2637-41.el9
+        sourcerpm: vim-8.2.2637-41.el9.src.rpm
+    source: []
+    module_metadata: []
