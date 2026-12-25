@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import asyncio
 import logging
+import re
 import ssl
 import time
 import types
@@ -21,6 +22,7 @@ from tenacity import RetryCallState, retry, retry_if_exception_type, wait_expone
 from tenacity.stop import stop_base
 from typing_extensions import override
 from urllib3.connectionpool import ConnectionPool
+from urllib3.exceptions import MaxRetryError
 from urllib3.response import BaseHTTPResponse
 from urllib3.util.retry import Retry
 
@@ -186,10 +188,42 @@ class stop_after_attempt_with_attempt_number_evalutaion_deferred(stop_base):
         return retry_state.attempt_number >= get_config().http.max_retries
 
 
+def _describe_download_failure(error: BaseException) -> str:
+    """
+    Explain in one line why a download failed.
+
+    >>> _describe_download_failure(requests.exceptions.SSLError("certificate has expired"))
+    'SSLError: certificate has expired'
+    >>> _describe_download_failure(requests.HTTPError("403 for url: https://a.com/b?sig=c"))
+    'HTTPError: 403 for url: https://a.com/b?<redacted>'
+    >>> _describe_download_failure(requests.HTTPError("403 for url: https://me@x:pass@a.com/b"))
+    'HTTPError: 403 for url: https://<redacted>@a.com/b'
+    >>> _describe_download_failure(TimeoutError())
+    'TimeoutError'
+    """
+    name = type(error).__name__
+    cause: object = error
+    # When retries run out, requests wraps the urllib3 error that holds the real cause
+    if error.args and isinstance(error.args[0], MaxRetryError):
+        cause = error.args[0].reason or error.args[0]
+
+    try:
+        details = str(cause)
+    except ValueError:
+        # aiohttp fails to print some of its own errors about malformed redirect URLs
+        return name
+
+    # requests and aiohttp quote the URL they failed on in many of their errors. After a
+    # redirect it can be a signed URL, so keep query strings and credentials out of the logs.
+    # A malformed URL can contain any text, so nothing after the "?" is safe to keep.
+    details = re.sub(r"(?<=\?).+|(?<=//)[^/?#]+(?=@)", "<redacted>", details, flags=re.DOTALL)
+    return f"{name}: {details}" if details else name
+
+
 def _raise_fetch_error_when_retries_exhausted(retry_state: Any) -> None:
     e = retry_state.outcome.exception()
     url = retry_state.kwargs["url"]
-    raise FetchError(f"Could not download {url}") from e
+    raise FetchError(f"Could not download {url}: {_describe_download_failure(e)}") from e
 
 
 # ChunkedEncodingError apparently happens after a connection was successfully made,
@@ -237,7 +271,7 @@ def _download_binary_file_with_retry(
     except requests.exceptions.ChunkedEncodingError:
         raise
     except requests.RequestException as e:
-        raise FetchError(f"Could not download {url}") from e
+        raise FetchError(f"Could not download {url}: {_describe_download_failure(e)}") from e
 
 
 def download_binary_file(
@@ -312,7 +346,7 @@ async def _async_download_binary_file_with_retry(
     except aiohttp.client_exceptions.ClientPayloadError:
         raise
     except Exception as e:
-        raise FetchError(f"Could not download {url}") from e
+        raise FetchError(f"Could not download {url}: {_describe_download_failure(e)}") from e
 
 
 async def _async_download_binary_file(
