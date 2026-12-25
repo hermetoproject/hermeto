@@ -15,6 +15,7 @@ import pytest
 import requests
 from requests.adapters import HTTPAdapter
 from requests.auth import AuthBase, HTTPBasicAuth
+from urllib3.exceptions import MaxRetryError
 
 from hermeto.core.config import get_config
 from hermeto.core.errors import FetchError
@@ -66,6 +67,21 @@ def test_download_binary_file_failed(mock_get_pkg_requests_session: MagicMock) -
     mock_get_pkg_requests_session.return_value.get.side_effect = requests.RequestException()
     with pytest.raises(FetchError):
         download_binary_file("http://example.org/example.tar.gz", "/example.tar.gz")
+
+
+@mock.patch("hermeto.core.package_managers.general._describe_download_failure")
+@mock.patch("hermeto.core.package_managers.general._get_pkg_requests_session")
+def test_download_binary_file_describes_failure(
+    mock_get_pkg_requests_session: MagicMock,
+    mock_describe_download_failure: MagicMock,
+) -> None:
+    error = requests.exceptions.SSLError()
+    mock_get_pkg_requests_session.return_value.get.side_effect = error
+
+    with pytest.raises(FetchError):
+        download_binary_file("http://example.org/example.tar.gz", "/example.tar.gz")
+
+    mock_describe_download_failure.assert_called_once_with(error)
 
 
 def test_max_retries_propagated_to_session(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -215,6 +231,70 @@ async def test_async_download_binary_file_exception(
 
     with pytest.raises(FetchError):
         await _async_download_binary_file(session, url, download_path)
+
+
+@pytest.mark.asyncio
+@mock.patch("hermeto.core.package_managers.general._describe_download_failure")
+async def test_async_download_binary_file_describes_failure(
+    mock_describe_download_failure: MagicMock, tmp_path: Path
+) -> None:
+    error = aiohttp.ClientError()
+    session = MagicMock()
+    session.get().__aenter__.side_effect = error
+
+    with pytest.raises(FetchError):
+        await _async_download_binary_file(
+            session, "http://example.com/file.tar", tmp_path / "file.tar"
+        )
+
+    mock_describe_download_failure.assert_called_once_with(error)
+
+
+SIGNED_URL = "https://cdn.example.com/file.tar?signature=value"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        pytest.param(
+            requests.HTTPError(f"403 Client Error: Forbidden for url: {SIGNED_URL}"),
+            id="requests_http_error",
+        ),
+        pytest.param(
+            requests.exceptions.RetryError(MaxRetryError(MagicMock(), SIGNED_URL)),
+            id="requests_retries_exhausted",
+        ),
+        pytest.param(
+            aiohttp.ClientResponseError(MagicMock(real_url=SIGNED_URL), (), status=403),
+            id="aiohttp_http_error",
+        ),
+        pytest.param(
+            aiohttp.ConnectionTimeoutError(f"Connection timeout to host {SIGNED_URL}"),
+            id="aiohttp_connection_timeout",
+        ),
+        pytest.param(
+            aiohttp.InvalidURL("http:///file?name=my (Caused by signature=value"),
+            id="malformed_query",
+        ),
+    ],
+)
+def test_describe_download_failure_hides_url_signature(error: Exception) -> None:
+    signature = "signature=value"
+    assert signature in str(error)
+    assert signature not in general._describe_download_failure(error)
+
+
+def test_describe_download_failure_keeps_cause_of_exhausted_retries() -> None:
+    error = requests.ConnectionError(MaxRetryError(MagicMock(), SIGNED_URL, OSError("refused")))
+    assert "refused" in general._describe_download_failure(error)
+
+
+def test_describe_download_failure_of_unprintable_error() -> None:
+    class UnprintableError(Exception):
+        def __str__(self) -> str:
+            raise ValueError("Port out of range 0-65535")
+
+    assert general._describe_download_failure(UnprintableError()) == "UnprintableError"
 
 
 @pytest.mark.asyncio
