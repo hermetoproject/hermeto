@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import logging
+import re
 from pathlib import Path
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Generic, Self, TypeVar
+from urllib.parse import urlsplit
 
 import yaml
 from pydantic import (
@@ -104,14 +106,75 @@ ProxyUrl = Annotated[
     AfterValidator(_proxy_url_must_not_contain_credentials),
 ]
 
+# https://go.dev/ref/mod#environment-variables (GOPROXY)
+_GOPROXY_KEYWORDS = frozenset({"direct", "off"})
 
-class ProxyMixin(BaseModel):
+
+def _with_implicit_https(entry: str) -> str:
+    # Go reads a GOPROXY entry without a scheme, e.g. "proxy.example.com",
+    # as an https:// URL, so validate it the way Go will use it. Mirrors
+    # https://github.com/golang/go/blob/eed1ae918f96aac27f603dd4ba3f47b2d3499285/src/cmd/go/internal/modfetch/proxy.go#L97-L102
+    if any(c in entry for c in ".:/") and ":/" not in entry and not entry.startswith("/"):
+        return f"https://{entry}"
+    return entry
+
+
+def _host_only(entry: str) -> str:
+    # An entry the URL parser rejects may still carry credentials, so error
+    # messages report only its host.
+    try:
+        host = urlsplit(_with_implicit_https(entry)).hostname
+    except ValueError:
+        host = None
+    return host or "<unparsable>"
+
+
+def _validate_goproxy_list(value: str) -> str:
+    # GOPROXY is a list, not a single URL, so HttpUrl cannot model it.
+    # Validate each URL entry on its own so it gets the same checks as
+    # ProxyUrl. Like Go, skip empty entries and accept file:// URLs,
+    # which point at a local module cache. Return each entry the way Go
+    # reads it (trimmed, https:// added when implicit), keeping the original
+    # separators: Go falls back to the next proxy on any error after '|',
+    # but only on 404/410 after ','.
+    parts = re.split(r"([,|])", value)
+    for i in range(0, len(parts), 2):
+        entry = parts[i] = parts[i].strip()
+        if not entry or entry in _GOPROXY_KEYWORDS or entry.lower().startswith("file://"):
+            continue
+        entry = parts[i] = _with_implicit_https(entry)
+        try:
+            url = HttpUrl(entry)
+        except ValidationError as e:
+            raise ValueError(
+                f"Invalid gomod proxy URL entry for host '{_host_only(entry)}' "
+                "(the rest of the entry, including any credentials, is not shown). "
+                "Each entry must be an http(s) or file:// URL, or one of 'direct' "
+                "and 'off', separated by ',' or '|'. "
+                "See https://go.dev/ref/mod#goproxy-protocol"
+            ) from e
+        _proxy_url_must_not_contain_credentials(url)
+    result = "".join(parts)
+    if value and not result:
+        # Go rejects a blank list, but an empty value here would mean "not set".
+        raise ValueError("gomod proxy URL must not be blank")
+    return result
+
+
+GoProxyUrl = Annotated[str, AfterValidator(_validate_goproxy_list)]
+
+
+ProxyUrlT = TypeVar("ProxyUrlT")
+
+
+class ProxyMixin(BaseModel, Generic[ProxyUrlT]):
     """Proxy URL and authorization mixin.
 
     This class models artifactory proxies rather than traditional Squid-like proxies.
+    It is parametrized with the type of proxy_url, since not every backend takes a single URL.
     """
 
-    proxy_url: ProxyUrl = None
+    proxy_url: ProxyUrlT | None = None
     proxy_login: str | None = None
     proxy_password: SecretStr | None = None
 
@@ -150,26 +213,24 @@ class ProxyMixin(BaseModel):
         return str(value)
 
 
-class PipSettings(ProxyMixin, extra="forbid"):
+class PipSettings(ProxyMixin[ProxyUrl], extra="forbid"):
     """Settings for Pip."""
 
     # This setting exists for legacy use-cases only and must not be relied upon
     ignore_dependencies_crates: bool = False
 
 
-class YarnSettings(ProxyMixin, extra="forbid"):
+class YarnSettings(ProxyMixin[ProxyUrl], extra="forbid"):
     """Settings for Yarn v2+."""
 
     # This setting exists for legacy use-cases only and must not be relied upon
     enabled: bool = True
 
 
-class GomodSettings(ProxyMixin, extra="forbid"):
+class GomodSettings(ProxyMixin[GoProxyUrl], extra="forbid"):
     """Settings for Go modules."""
 
-    # TODO: refactor typesystem to trivially include comma-separated lists of URLs.
-    # Ignore type error until that happens.
-    proxy_url: str = "https://proxy.golang.org,direct"  # type: ignore
+    proxy_url: GoProxyUrl = "https://proxy.golang.org,direct"
     download_max_tries: int = 5
     environment_variables: dict[str, str] = {}
 
@@ -194,19 +255,19 @@ class RuntimeSettings(BaseModel, extra="forbid"):
     concurrency_limit: int = 5
 
 
-class NpmSettings(ProxyMixin, extra="forbid"):
+class NpmSettings(ProxyMixin[ProxyUrl], extra="forbid"):
     """Npm settings."""
 
 
-class PnpmSettings(ProxyMixin, extra="forbid"):
+class PnpmSettings(ProxyMixin[ProxyUrl], extra="forbid"):
     """Pnpm settings."""
 
 
-class BundlerSettings(ProxyMixin, extra="forbid"):
+class BundlerSettings(ProxyMixin[ProxyUrl], extra="forbid"):
     """Bundler settings."""
 
 
-class CargoSettings(ProxyMixin, extra="forbid"):
+class CargoSettings(ProxyMixin[ProxyUrl], extra="forbid"):
     """Cargo settings."""
 
     @model_validator(mode="after")
@@ -217,7 +278,7 @@ class CargoSettings(ProxyMixin, extra="forbid"):
         return self
 
 
-class UvSettings(ProxyMixin, extra="forbid"):
+class UvSettings(ProxyMixin[ProxyUrl], extra="forbid"):
     """Settings for Uv."""
 
 
