@@ -3,6 +3,7 @@ import functools
 import json
 import logging
 import os
+import platform
 import shutil
 import tempfile
 from collections.abc import Collection, Mapping, Sequence
@@ -33,6 +34,9 @@ HERMETO_TEST_IMAGE_TAG = "localhost/hermeto-test:latest"
 
 
 log = logging.getLogger(__name__)
+
+# macOS reports ARM as arm64, RPM repositories call it aarch64
+HOST_RPM_ARCH = {"arm64": "aarch64"}.get(platform.machine(), platform.machine())
 container_engine = get_container_engine()
 
 
@@ -355,8 +359,7 @@ def build_image_for_test_case(
         if val := os.environ.get(build_arg):
             flags.extend(["--build-arg", f"{build_arg}={val}"])
 
-    # this should be extended to support more archs when we have the means of testing it in our CI
-    rpm_repos_path = f"{output_dir}/hermeto-output/deps/rpm/x86_64/repos.d"
+    rpm_repos_path = f"{output_dir}/hermeto-output/deps/rpm/{HOST_RPM_ARCH}/repos.d"
     if Path(rpm_repos_path).exists():
         flags.extend(
             [

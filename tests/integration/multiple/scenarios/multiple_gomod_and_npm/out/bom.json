@@ -25,8 +25,8 @@
         "pkg:golang/encoding?type=package",
         "pkg:golang/errors?type=package",
         "pkg:golang/fmt?type=package",
-        "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-de2838e3dae3?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
-        "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-de2838e3dae3?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
+        "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-f7d7a97a51c2?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40f7d7a97a51c22bfa098de60ae463e3020594bd96",
+        "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-f7d7a97a51c2?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40f7d7a97a51c22bfa098de60ae463e3020594bd96",
         "pkg:golang/github.com/sirupsen/logrus@v1.9.3?type=module",
         "pkg:golang/github.com/sirupsen/logrus@v1.9.3?type=package",
         "pkg:golang/github.com/stretchr/testify@v1.10.0?type=module",
@@ -104,7 +104,7 @@
         }
       },
       "subjects": [
-        "pkg:npm/npm-package@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5#npm-package",
+        "pkg:npm/npm-package@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40f7d7a97a51c22bfa098de60ae463e3020594bd96#npm-package",
         "pkg:npm/react@19.1.0"
       ],
       "text": "hermeto:backend:npm",
@@ -117,67 +117,123 @@
         }
       },
       "subjects": [
+        "pkg:rpm/redhat/apr-util-lmdb@1.6.3-23.el10_2.1?arch=aarch64&checksum=sha256:6bfef3cc500f427fbbdf0c67e2741c4b4e4805dfd9da3ec62e700ec8b86388ec&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/apr-util-lmdb@1.6.3-23.el10_2.1?arch=x86_64&checksum=sha256:828d1b9054655bcd3d5ccfea75c58b22198d051217b2e62bddffe7101612c898&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/apr-util-openssl@1.6.3-23.el10_2.1?arch=aarch64&checksum=sha256:33bfc0a3438223890fb2a7874e581f6d73565198ec874df54ab0889c5466473f&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/apr-util-openssl@1.6.3-23.el10_2.1?arch=x86_64&checksum=sha256:b4d257c53186c410bc6f41e4f520ba58885f3cb5794ba559ed10ddf1dbce6038&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/apr-util@1.6.3-23.el10_2.1?arch=aarch64&checksum=sha256:5c989827ea8eb30b0d669103868f116a2caea8bfa78f9044216cc747577871e5&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/apr-util@1.6.3-23.el10_2.1?arch=x86_64&checksum=sha256:e715db5124ac3f11602a70371445f1b64cf625abacce80457f07b9807761b17c&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/apr@1.7.5-3.el10?arch=aarch64&checksum=sha256:7ea7c9f6af8024144fd7a417ec09de4b1859ef12c7998d1e40c68df80e71770d&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/apr@1.7.5-3.el10?arch=x86_64&checksum=sha256:fa3e93365206a18e39fcb76787f4027a7537f7d3a2e4eb28346082a46c3ac57c&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/binutils-gold@2.41-63.el10?arch=aarch64&checksum=sha256:2216002e9e74611aaf021a616b92ac6e6138aefa8b09b2098332e43b3b3b554a&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/binutils-gold@2.41-63.el10?arch=x86_64&checksum=sha256:da272acde4bce4b8421c3b5ac9940f0bd8a9f3d88176769e05687d59ce700552&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/binutils@2.41-63.el10?arch=aarch64&checksum=sha256:2769d9fcb49b432600267e90437889cfa2aeb1ed31179c550bf108a699405ea6&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/binutils@2.41-63.el10?arch=x86_64&checksum=sha256:6c9a5b31e855a216845858b4c642f67fe31cfd3dff5aa5d63e8ecff963904c0c&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/c-ares@1.34.6-2.el10_2?arch=aarch64&checksum=sha256:07299e2ad9e153adb2b0fd8d491760535141f4bbdee9fd77be6f8ca803da120a&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/c-ares@1.34.6-2.el10_2?arch=x86_64&checksum=sha256:4d973e180e78f109489e33534a1121f4315edf70e0ed3fe75779dca1786f763e&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/cpp@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:0134a1bd44610567f30d074ecc97c14bab45e238b25177991ca302873c9fe21a&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/cpp@14.3.1-4.4.el10?arch=x86_64&checksum=sha256:52a30ef8bfce05a3a5417f19eb141c566c33d17891c23af93d29b2744104ed7c&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/cyrus-sasl-lib@2.1.28-30.el10_2?arch=aarch64&checksum=sha256:8e3859b5fdd7fe84486958786c2d6d9c7b0e42fef6198eb52fa6d0a560c42dad&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/cyrus-sasl-lib@2.1.28-30.el10_2?arch=x86_64&checksum=sha256:6c61ebc24e3acb4f6adc12e16e982d9759ff22a0f86d9e15009dedf20c70244d&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/elfutils-debuginfod-client@0.194-2.el10_2?arch=aarch64&checksum=sha256:a2d93995a8810dd8fa5c5cf6926eae02f104a3d6d99a0a7c73902d1584e70569&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/elfutils-debuginfod-client@0.194-2.el10_2?arch=x86_64&checksum=sha256:41d8283ea8b643836aa1885a79c55919885d2009bdf31d81b35c179877d9a483&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/gcc@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:e78b091cd235ee71a243ac54f8605b7a5e817c7284ddc4beea2792825341b896&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/gcc@14.3.1-4.4.el10?arch=x86_64&checksum=sha256:ccba654a3d240e2a3a3c4a1c3c2f8b1adb841db4f69879c823613735476765d1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/git-core-doc@2.52.0-1.el10?arch=noarch&checksum=sha256:0a69ab9204f3994ae5c16ca3e8fdf15a650918ca16c0e7c660c9afda69123142&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/git-core@2.52.0-1.el10?arch=aarch64&checksum=sha256:fc11e7fda96ac74d76c9393e34d86a966fd2f0f3f10b8ab3295e7135d5f2ef1e&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/git-core@2.52.0-1.el10?arch=x86_64&checksum=sha256:bb244ca5fe4ad18b8e628861556b57569d51546d3e4f2a3f478dabc0f158712f&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/git@2.52.0-1.el10?arch=aarch64&checksum=sha256:9967a7776580644099e36550cbf54e76d5e9392b78b4f0e1710394668fb56376&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/git@2.52.0-1.el10?arch=x86_64&checksum=sha256:622dffee89bf78f57e572f156d216e75785b184dc1db2b5ea943871d790b2abf&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/glibc-common@2.39-128.el10_2?arch=aarch64&checksum=sha256:b4b8734b72bf13dc204d564c1130f1b10c443931ac6c7e5c26e9425209a6a8bd&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/glibc-common@2.39-128.el10_2?arch=x86_64&checksum=sha256:18044ab8318d974b54cd3ef812340a7cc44242cd32fc3db45b90816dceee7372&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/glibc-devel@2.39-128.el10_2?arch=aarch64&checksum=sha256:e40ea22b35db21c29d2226288d65a88bb4b37651faeb98f60c4baa723f76e3b9&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/glibc-devel@2.39-128.el10_2?arch=x86_64&checksum=sha256:e5567978471d6447e41b921a8e3d95491292e4b6da1487abf3b87e80b2f9057a&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/glibc-langpack-en@2.39-128.el10_2?arch=aarch64&checksum=sha256:0860f38e5e00d98d148ba26fb652b917faced6a7d6105e96572e132753898c5f&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/glibc-langpack-en@2.39-128.el10_2?arch=x86_64&checksum=sha256:266458a6a80ea817983b88bc9ce514d8ba2af16fd9579b52a452d732bce994be&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/glibc-minimal-langpack@2.39-128.el10_2?arch=aarch64&checksum=sha256:27c2f175eb9b74bc0a95425cdb2a539ffc868ae777dc362cabcc6cded0f2bd33&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/glibc-minimal-langpack@2.39-128.el10_2?arch=x86_64&checksum=sha256:e5c47cf2079ad177d11872dc8a5084b51a64c24f727e94712f2d2f1215dabdeb&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/glibc@2.39-128.el10_2?arch=aarch64&checksum=sha256:2ad88c46e90785bd4e185b2464832d813577898f67c7d8546f45458b3450dd30&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/glibc@2.39-128.el10_2?arch=x86_64&checksum=sha256:52abca1c1e3fa18532631d7a995c2c193739e226569bc6366ad372f60796599f&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/golang-bin@1.26.7-1.el10_2?arch=aarch64&checksum=sha256:e9b6f1e27d7eb0af41ccb8546d09aff75aca8b40a027bd5e10dc7d586c3fb2ea&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/golang-bin@1.26.7-1.el10_2?arch=x86_64&checksum=sha256:90e7cacb08933e095b2013aae11c50f7ab4fda8cbe71f050b897fb41336e018c&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/golang-race@1.26.7-1.el10_2?arch=aarch64&checksum=sha256:5e4245d3b681f571df191799ddbb808c9ea01eb2446efcb426b79ac6c00e6a96&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/golang-race@1.26.7-1.el10_2?arch=x86_64&checksum=sha256:f976e6027f2f661782de1a0176aafdf9523ef396573c9f7e5176d62e045e5822&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/golang-src@1.26.7-1.el10_2?arch=noarch&checksum=sha256:c37617677f14a61fc7150c7d751719452f3a0e8959693352a7a405ebdf2172c2&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/golang@1.26.7-1.el10_2?arch=aarch64&checksum=sha256:dc81977839cbf3d6cb687f23092f8de55152e10766aaa6ac75584ea646a7e6af&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/golang@1.26.7-1.el10_2?arch=x86_64&checksum=sha256:ee945bd180f1683b9e29a77fa1cd12842c759f95796385e3248bb73a5f27cd79&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/groff-base@1.23.0-10.el10?arch=aarch64&checksum=sha256:6081ba010c6814cbe5d4e1c752c6f0381de6c4e6193e1802742f69cde94f3f3d&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/groff-base@1.23.0-10.el10?arch=x86_64&checksum=sha256:fe7aaba08cf90b86523b7435aa4caaf08942ec82b04129e44435a3013555c6b3&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/jansson@2.14-3.el10?arch=aarch64&checksum=sha256:c086696b0319fe183481eeb8a8f61679fe538f14e78fe83b9bb7995095f9d701&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/jansson@2.14-3.el10?arch=x86_64&checksum=sha256:b5d6eeea14961f64ece8b3bbefeb53a61424822ccbaedb833f7fc7e50f6707c5&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/kernel-headers@6.12.0-211.55.1.el10_2?arch=aarch64&checksum=sha256:c8b909c83e6b8ed1af0c95a9543e6e1e751d30f885ce219f86d1b620b84796de&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/kernel-headers@6.12.0-211.55.1.el10_2?arch=x86_64&checksum=sha256:0a38e481e5e4b5f642639625bef1b9c02d80d2ab4984e1ca280a88be29a65885&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/less@661-3.el10?arch=aarch64&checksum=sha256:4286936967a33f130b086f79f43350cb0d5da452494e93ed92f24d1c73acbb30&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/less@661-3.el10?arch=x86_64&checksum=sha256:7a785313031788418857f3ef6a82617ad5527e56153174ac44482f74289d1f33&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/libasan@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:f4cf89957e639ae03c2a2e2586ba7f32e4c29d8d9ca101b3c9fdb5fbc4fc4103&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/libatomic@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:59cb227257420e69536897631f060c29e465ed41374888709f73d5639d97a0bd&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/libbrotli@1.1.0-7.el10_1?arch=aarch64&checksum=sha256:652770c1f5a3a3d438da8dabe21809c534791a0a1e63ba5aadc3a9efd2b6022c&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/libbrotli@1.1.0-7.el10_1?arch=x86_64&checksum=sha256:894800ee7893f8e4aa1d3870afb22b54d92624134bc7cf5d2cdc1a1db92366db&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/libcbor@0.11.0-3.el10?arch=aarch64&checksum=sha256:9da29faccf9503c3e8edb7641f2c4d80abd875ace48774309ed9fe7cf01b8347&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/libcbor@0.11.0-3.el10?arch=x86_64&checksum=sha256:fdf8446ec31ab2efddc92e0164946192bcec3b8290a3a810aa01418cdc3522c8&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/libedit@3.1-52.20230828cvs.el10?arch=aarch64&checksum=sha256:edede3ee0501345f472dbca12e9f1fdec315dcf023ee9de175ae046820013067&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/libedit@3.1-52.20230828cvs.el10?arch=x86_64&checksum=sha256:d984e5aa4856820528bd2829f086c2f3883173b91daa0a304af215e3a0c6a6be&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/libfido2@1.14.0-7.el10?arch=aarch64&checksum=sha256:0ff866807ed52896b9e01dc423f051747a892b21bd332a11b84f6659b5bbeebd&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/libfido2@1.14.0-7.el10?arch=x86_64&checksum=sha256:132ad4a76f742a97a670255869b9422e38dfa5a6885c474963242d4a0c50a088&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/libmpc@1.3.1-7.el10?arch=aarch64&checksum=sha256:9fb353bc4d020f1a1634aceab84c4889c1193aad607c3eb603bc5bb02127556e&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/libmpc@1.3.1-7.el10?arch=x86_64&checksum=sha256:0ffe6cc4aa8936e1ed0d807c8bb059a864aa5cb687cde85f211f3d050a45a1a2&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/libpkgconf@2.1.0-3.el10?arch=aarch64&checksum=sha256:2908c348489009174b1a4b2fbccd40abad6a5f20635e3bd481abd0da9d585f14&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/libpkgconf@2.1.0-3.el10?arch=x86_64&checksum=sha256:3c771e6212564874eb7e6200f22cb2e05265e7319984590c0f4de3eb5733b75f&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/libserf@1.3.10-7.el10?arch=aarch64&checksum=sha256:654d018cbe65dd112e981601821b80b5c9d72c5ae3f46a1892a3c96bec6627d9&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/libserf@1.3.10-7.el10?arch=x86_64&checksum=sha256:aacb3db4118c92c0311489d013ca3a2c9beed54d184bc78e266aa4f4a524c306&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/libubsan@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:39a93a800b0e9dd81ff3592e8570a1834e628b0fc141c4c6aeb7db1ec9ecb428&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/libuv@1.52.1-1.el10_2?arch=aarch64&checksum=sha256:37afad9b1f684bf47b88dbd2388b870582f5dbbee17702ded4f093d424754485&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/libuv@1.52.1-1.el10_2?arch=x86_64&checksum=sha256:46ff203b97efdfdc81764b7eca1f56b71d26afd16fcf26db5e86afbc0fcaa73d&epoch=1&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/libxcrypt-devel@4.4.36-10.el10?arch=aarch64&checksum=sha256:7244a65268c3523d00b24ab0f4b99f97bf7876a569ba773791ca0dc6d4d02d79&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/libxcrypt-devel@4.4.36-10.el10?arch=x86_64&checksum=sha256:5e98ac0095da4e23b8a7b0dfc8d6fc97b0fa0d6c5d7bb0d70fe1dbf97ae64eb6&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/lmdb-libs@0.9.32-4.el10?arch=aarch64&checksum=sha256:055357d2610b0336f9e57fa486b5cd26c40c6df3e3f6f4d5cbd2e9062aaa1de9&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/lmdb-libs@0.9.32-4.el10?arch=x86_64&checksum=sha256:83b34a97fc0201716a490c4ccd64d6119d2ccd2d84160d0ad146934cfee36522&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/make@4.4.1-9.el10?arch=aarch64&checksum=sha256:c769abf96f39bf5c24a47f21191ecfc01bddca35203e8798da6adfb94fb45981&epoch=1&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/make@4.4.1-9.el10?arch=x86_64&checksum=sha256:1c7b61c065106c0eb3a958e55ffbe37734aebcf440b0c36435ca7eb41b8e0110&epoch=1&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/ncurses@6.4-15.20240127.el10_1?arch=aarch64&checksum=sha256:fd6df1d2d26359e5cffe89bcbaca398a246b93fe56c6889e94586af46de48f55&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/ncurses@6.4-15.20240127.el10_1?arch=x86_64&checksum=sha256:420a86b376c70f56cd06f8cea4614b7c4287223a4602b2d6e46e54cd7778e398&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/nodejs-docs@22.23.2-1.el10_2?arch=noarch&checksum=sha256:929a0f31333a61a31501de766550e8dda6da569baf65f21932873774766679f1&epoch=1&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/nodejs-full-i18n@22.23.2-1.el10_2?arch=aarch64&checksum=sha256:076135a466d2ebd1319ecbd9574ae6c22045b84eb18fcc8cc2563b849b48827a&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/nodejs-full-i18n@22.23.2-1.el10_2?arch=x86_64&checksum=sha256:c02ad25a9cc8bd3eb364465ca6c6dfbfd0946d4eeaa8b05995695ae26b8bf1ef&epoch=1&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/nodejs-libs@22.23.2-1.el10_2?arch=aarch64&checksum=sha256:47931627eba48df40343664cc7d922e6bd7766778bb8c9bcd183d1ea684b8eea&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/nodejs-libs@22.23.2-1.el10_2?arch=x86_64&checksum=sha256:ab0187530a692251c0497acb3bff83978d4808fbc2123d8e9210057caf569a71&epoch=1&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/nodejs-npm@10.9.8-1.22.23.2.1.el10_2?arch=aarch64&checksum=sha256:44d9c74ab888905e7b3ab1a369405c644f596e7970a11d02bf8eb3b56993937f&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/nodejs-npm@10.9.8-1.22.23.2.1.el10_2?arch=x86_64&checksum=sha256:36edc11113245a864de4fff5299a98497dcc10cc1a0b8d28c3ec929d03d4c7e5&epoch=1&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/nodejs@22.23.2-1.el10_2?arch=aarch64&checksum=sha256:fb2a60328ad0519c29dd7d55071ed3621fed6528a3811fabcbcdeca39baf4c63&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/nodejs@22.23.2-1.el10_2?arch=x86_64&checksum=sha256:c879b5a7c70b9287c257aef0b333d9b197ec1ee915e041716bfe0df24b9d4952&epoch=1&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/openssh-clients@9.9p1-25.el10_2?arch=aarch64&checksum=sha256:0ad46b3cd53851f65ee4145466cc3ef929c9e0c86cee26059d39cbdf26074d4b&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/openssh-clients@9.9p1-25.el10_2?arch=x86_64&checksum=sha256:822f2f5e93bcd8aba0af4b4bcdc0d541f83f60196ed9128f9373553daba34146&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/openssh@9.9p1-25.el10_2?arch=aarch64&checksum=sha256:efbfae2e48c491a0be07ca9d0cb9e7b7cead35aaac2fdd6f438026ebcc43fe28&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/openssh@9.9p1-25.el10_2?arch=x86_64&checksum=sha256:74a11d1eee8f254e30be4e6c7d661b876ee91fe9f9fbb75d8c266f9aa921efb8&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/openssl-devel@3.5.8-1.el10_2?arch=aarch64&checksum=sha256:293226bf943a0b08c391e59c21e72e7394320f2f83f1bd2d94cc71461b549ca2&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/openssl-devel@3.5.8-1.el10_2?arch=x86_64&checksum=sha256:b4edabb7640bdc31d4bf718070d010aeb59741beb54c16153c5d17b41e93c0df&epoch=1&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/openssl-libs@3.5.8-1.el10_2?arch=aarch64&checksum=sha256:0a54176e12e019ecff62f41f28e2dbc5cbd31f7577f3b4ec86967b82a667f23b&epoch=1&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/openssl-libs@3.5.8-1.el10_2?arch=x86_64&checksum=sha256:f7a77a5c5897d4bf6e3abcf536c6d92bb60cf698db4e2334908dabdbac54486a&epoch=1&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/openssl@3.5.8-1.el10_2?arch=aarch64&checksum=sha256:6fd8f1eae449c55f46acaa3907310d1081739584ba03069811b8ff280494b9a7&epoch=1&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/openssl@3.5.8-1.el10_2?arch=x86_64&checksum=sha256:b3e0a119be23f061ffcb13263de6bc91026c27bd62d5d93778a8241c9d9c3cb6&epoch=1&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/perl-AutoLoader@5.74-515.el10_2?arch=noarch&checksum=sha256:bb19724c1172dc09ee19c26871152ae42fc415344f83ab2baa42aa096220a63c&epoch=0&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-B@1.89-515.el10_2?arch=aarch64&checksum=sha256:11024abec968ed5862e8a923552c320407d9e060105678500bca9f793a9d4009&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-B@1.89-515.el10_2?arch=x86_64&checksum=sha256:ca48fdc20045cda96b86bd23667ea8b3d7a0a6b7302a3f4f974df74273c61d43&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Carp@1.54-511.el10?arch=noarch&checksum=sha256:e33d8c709b3dbb274aaafcfe4226a7f4b3b134554a08ba16140dda9368f0655e&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Class-Struct@0.68-515.el10_2?arch=noarch&checksum=sha256:a09900d358c9980ff778ff8bfb75d13028bdb4065ab52fb508149f1c216a2303&epoch=0&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-Data-Dumper@2.189-512.el10?arch=aarch64&checksum=sha256:e0fcc3f4684e15eca305a7e7b384d0203061ef430361b39647d82776789113f3&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Data-Dumper@2.189-512.el10?arch=x86_64&checksum=sha256:12f7afba0d8e2fdca00a7a391b9c536026e8c8e7ca044b42a434917a1caf56a3&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-Digest-MD5@2.59-6.el10?arch=aarch64&checksum=sha256:e972f0f2be0a1b1ee98fd0da5b8ae286b46fb67e4c2dcb86d187ac9697146f2e&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Digest-MD5@2.59-6.el10?arch=x86_64&checksum=sha256:e71faadc86b93185a2c41fb80f54ab4d407b85eb011013c5d31079d7aff8cc30&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Digest@1.20-511.el10?arch=noarch&checksum=sha256:f3fc3d8bc266271194c9c22ef75fee991dc188855dae762f8a0dde140d1ae3b3&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-DynaLoader@1.56-515.el10_2?arch=aarch64&checksum=sha256:5f1572a4fb7f603a705aeb20fb7ed73e789523a1ac7d49edf29847740cf8666f&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-DynaLoader@1.56-515.el10_2?arch=x86_64&checksum=sha256:f4dc0cae55a3873176c87a86ed39663c40365db8ee68061d2745dace46192b7b&epoch=0&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-Encode@3.21-511.el10?arch=aarch64&checksum=sha256:01e64b08e1dfd9a54a5809b7942c7f2789423a3c584a118b0d6bab3f1899b3cd&epoch=4&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Encode@3.21-511.el10?arch=x86_64&checksum=sha256:9bb023e78910e4a88076d9cef63094fbfec89dfc4d7dd2e8195288ed5f8cfe3d&epoch=4&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-Errno@1.38-515.el10_2?arch=aarch64&checksum=sha256:b4f8407039b850d71eef4e43c92d6357fd002a1a55ede4c7877ba0ba7100576a&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Errno@1.38-515.el10_2?arch=x86_64&checksum=sha256:1c56ee6d403bab3720410ab8b8a58884875613ae28b1932f624fbdeb592714d2&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Error@0.17029-18.el10?arch=noarch&checksum=sha256:e19f238b73c9dac0041cf031ff89d653e72a2217fdd102143c8bf170843c7b6c&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Exporter@5.78-511.el10?arch=noarch&checksum=sha256:7717ade5f90dab98aea4217afdc0ffff8971ddc79a1ba34e133d4dd719e7f499&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-Fcntl@1.18-515.el10_2?arch=aarch64&checksum=sha256:8b1566c4953c26e3d665e11ccf48ce582696ad949b3113b16459f40668b6ef8f&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Fcntl@1.18-515.el10_2?arch=x86_64&checksum=sha256:07f375ba0edff5420b17ed4206f1c78bb318ffde39eb0dc9d8f06bdffae65edf&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-File-Basename@2.86-515.el10_2?arch=noarch&checksum=sha256:5dbe9129690efedfef04e1d257c526e7aee99db61bd91e71484bc62e4add4c16&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-File-Path@2.18-512.el10?arch=noarch&checksum=sha256:de5f9cb446da59c4b6bacacf253a8be44ca8d094fe1e569189d99e762724ee5f&repository_id=ubi-10-appstream-rpms",
@@ -190,25 +246,35 @@
         "pkg:rpm/redhat/perl-HTTP-Tiny@0.088-512.el10?arch=noarch&checksum=sha256:aaba92b1d9a41f453d92c4a37c236331595556d8b1ef3ba27efe79191b2ee348&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-IO-Socket-IP@0.42-512.el10?arch=noarch&checksum=sha256:fc53776bb07d9a12c61b2e2160abda314f0fb3e3bdccbeedc5d186a9bb9bf162&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-IO-Socket-SSL@2.085-3.el10?arch=noarch&checksum=sha256:f78f083f60a73ca447d6727d11cd2182de85acc787369f378e6b1067dbe94eba&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-IO@1.55-515.el10_2?arch=aarch64&checksum=sha256:0f4132fa8cea9a9e71e11db1d16647489a57b3fb0e160f2057d7a63be2dc1f02&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-IO@1.55-515.el10_2?arch=x86_64&checksum=sha256:0d36b9c2e660ac67780743996304a396afdf33ef76d56785cf41dcb47097b846&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-IPC-Open3@1.22-515.el10_2?arch=noarch&checksum=sha256:528428cfb77491ef21fb107294381feccc08943c031229e9aee66104aa75e6d5&epoch=0&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-MIME-Base64@3.16-511.el10?arch=aarch64&checksum=sha256:5d6d64ea2e1d61fd38b7e4a942420fb3d42887dda51d95c4c38a7e9fcf004992&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-MIME-Base64@3.16-511.el10?arch=x86_64&checksum=sha256:b42ad237a9243106c919cfd59fe863b78912c6d49f7d7b7afa649b02550fac07&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Mozilla-CA@20231213-5.el10?arch=noarch&checksum=sha256:c73ab5645016c9965737ee0871cd91ca898ed6220e63c270d852b015f24e1ec6&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-NDBM_File@1.17-515.el10_2?arch=aarch64&checksum=sha256:70382478b7e9876cd5a582e4c7dd8e3d49a8480b69187d04fa7fea2838c3b918&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-NDBM_File@1.17-515.el10_2?arch=x86_64&checksum=sha256:82e12fae31f711c8a287d887afdd1969eac2541d6cf3b23a47d6e872b7a6c423&epoch=0&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-Net-SSLeay@1.94-8.el10?arch=aarch64&checksum=sha256:fa0029a6fa17242c46f3bceb90b8cd80cf083b4a4f18edeca24a2b98f9a3cb1f&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Net-SSLeay@1.94-8.el10?arch=x86_64&checksum=sha256:b81610e8911a065044d009316a4d76f9ea09e0810494b752d92273831d27f57b&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-POSIX@2.20-515.el10_2?arch=aarch64&checksum=sha256:1afe60d629dd321c914daca481f9f8c41c2e55fcb2ba8151e45b0869b2947b99&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-POSIX@2.20-515.el10_2?arch=x86_64&checksum=sha256:b7d036db98860078d0755fa8790e69cfd6320f07d96db50b8edafaddfad5bb62&epoch=0&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-PathTools@3.91-512.el10?arch=aarch64&checksum=sha256:d080c804a84f12d80ac5567ce7783703643a2c36c5cf97cf86af3694065bc0a9&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-PathTools@3.91-512.el10?arch=x86_64&checksum=sha256:c32a4dfcd0782cbcd8560d4d5c19df5cea108d818d55461f377422f05bdd7c7d&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Pod-Escapes@1.07-511.el10?arch=noarch&checksum=sha256:c200e23d737f4f08e231c082ba9efa1151c142b95c2e93668a861ec6e8af6387&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Pod-Perldoc@3.28.01-512.el10?arch=noarch&checksum=sha256:a58c465c213515cfde8645985bbe1381d2d705c0da208a8629d292288247c186&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Pod-Simple@3.45-511.el10?arch=noarch&checksum=sha256:14a770a6482afb5d6e59aeb6d9243018fbed2a775f584f1d5aad8bf57436419e&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Pod-Usage@2.03-511.el10?arch=noarch&checksum=sha256:526d436304ad58ac2ae714211b4e633ff1dfa5f481c4669c4b3aac36345c3069&epoch=4&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-Scalar-List-Utils@1.63-511.el10?arch=aarch64&checksum=sha256:dcd7dc76ad0abc20bc5e0729d9c4a97c7e7965eccd456650c455eb78b8a16226&epoch=5&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Scalar-List-Utils@1.63-511.el10?arch=x86_64&checksum=sha256:0c49a699f11160173f7f96c864d64a05b0bed2ea6a6ec090aef3c3914de405dc&epoch=5&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-SelectSaver@1.02-515.el10_2?arch=noarch&checksum=sha256:15683a0debfc26284f806085400578b9169b665e9a8d6a85b035d55401792ecb&epoch=0&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-Socket@2.038-511.el10?arch=aarch64&checksum=sha256:588ac121b589ad6ae952f77e9c590fecd91a7abea9be704fb537c50ea5cf73c7&epoch=4&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Socket@2.038-511.el10?arch=x86_64&checksum=sha256:a0cabaab2498a22f30eb695efc836a0245907823487c07993236c4f725569a3b&epoch=4&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-Storable@3.32-511.el10?arch=aarch64&checksum=sha256:eb04a7039d460fe5ed6c9bdef5e0996b06f950ac3f1e444bcbea0f465aad0d7f&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Storable@3.32-511.el10?arch=x86_64&checksum=sha256:c1606e0986462e8dee953955f864045b84e4efc568333c26e5bb2ab9a5102ae1&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Symbol@1.09-515.el10_2?arch=noarch&checksum=sha256:435a6381ec6ab206fc580917fae0fa4b981c3348c98a2951b27fee452f1a5889&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Term-ANSIColor@5.01-512.el10?arch=noarch&checksum=sha256:1911e024055c4912acf9cb7b36dcafcaaf9011280baf0fb57f8c0f0557f1ee7a&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Term-Cap@1.18-511.el10?arch=noarch&checksum=sha256:1a74bbcf53f340c2db848c898d6a1eccb296503576bd803be46716a3f2d07f05&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-TermReadKey@2.38-24.el10?arch=aarch64&checksum=sha256:5cf945a563b4aabdd01c8b106b58350f0121fbc0b2dcb7e5ebb56cc2c45e4ded&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-TermReadKey@2.38-24.el10?arch=x86_64&checksum=sha256:3337a0f46d16e35dd5314019f15c57d63402742816846aca591e0676603219da&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Text-ParseWords@3.31-511.el10?arch=noarch&checksum=sha256:1888de997708159ded07c0a55ea8b843ca8f8b2a6499d7b7841969ac36825ca5&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-Text-Tabs%2BWrap@2024.001-511.el10?arch=noarch&checksum=sha256:939259f36c6068e64c071f6b9904e8013330a06ba7c07569a8db47723afdfeaa&repository_id=ubi-10-appstream-rpms",
@@ -217,11 +283,15 @@
         "pkg:rpm/redhat/perl-base@2.27-515.el10_2?arch=noarch&checksum=sha256:fd0c3533eecf3acaae4968dda7e7019498fc0b9aacc80bfa2c191a2bb8762c13&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-constant@1.33-512.el10?arch=noarch&checksum=sha256:2004a0ea190e5bf30a12dae628333d4f31bf89c1611ae4283c77fcdadc921f07&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-if@0.61.000-515.el10_2?arch=noarch&checksum=sha256:6633dcfb384e9e62b81bb75e79dc8892cad5aa067193154f7a8dd07189e1351f&epoch=0&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-interpreter@5.40.2-515.el10_2?arch=aarch64&checksum=sha256:8f7cad6dd0c4c8e6ad1db7b00159c8fe85831de71199c75beca01e09dedf2776&epoch=4&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-interpreter@5.40.2-515.el10_2?arch=x86_64&checksum=sha256:3e3e25218e1299a14cd9d48e83e666df212c1e828d433a53110f009d8da93d9d&epoch=4&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-lib@0.65-515.el10_2?arch=aarch64&checksum=sha256:2606d65e57f7ef5734743a12d7bfea93e92200f8414546c4d04471a5449986da&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-lib@0.65-515.el10_2?arch=x86_64&checksum=sha256:a3dcc8855937b785005809885120d0650ab1006582ac62d0ede7dc0032e74353&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-libnet@3.15-512.el10?arch=noarch&checksum=sha256:328e9e9c9c216a2bda6f205ff4637754914a6a21cb9fb792c6c3e7dd8adf8bde&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-libs@5.40.2-515.el10_2?arch=aarch64&checksum=sha256:9a3efea15a72e4e22bf7c738719d7dd4e90516e0ff004a736c41f0fb055ed236&epoch=4&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-libs@5.40.2-515.el10_2?arch=x86_64&checksum=sha256:5e1303edcc1c5fdbeed8a1264af4cebee983acb3b6a3735245e151496b3366fd&epoch=4&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-locale@1.12-515.el10_2?arch=noarch&checksum=sha256:a0a9d2e42da26f086046f0f708cc37819f2ab9d7c59dffaa014786d7cd0e8823&epoch=0&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/perl-mro@1.29-515.el10_2?arch=aarch64&checksum=sha256:31d56ff25045cb41ec29542fab1d7b8aa86d1d41dcab7cbac365f7ad3ff36021&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-mro@1.29-515.el10_2?arch=x86_64&checksum=sha256:ec9938a15934801a5947a9022a65d73988cae13c77e4dfe926762f4e7aceb063&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-overload@1.37-515.el10_2?arch=noarch&checksum=sha256:3082541b29d0e0dcba0ab87b2515b60c173d0aa5d3fe76ce3ce8eb067dbe6668&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-overloading@0.02-515.el10_2?arch=noarch&checksum=sha256:9580567af6d1a37641677655dc51be300a8c4b026906254078a192ffad447268&epoch=0&repository_id=ubi-10-appstream-rpms",
@@ -229,10 +299,15 @@
         "pkg:rpm/redhat/perl-podlators@5.01-511.el10?arch=noarch&checksum=sha256:6b8001129818f1f4615a4704e679d380b736ae7333a837ba567967660320a6b2&epoch=1&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/perl-vars@1.05-515.el10_2?arch=noarch&checksum=sha256:1f1137469608a6dd9d1f8fa8768874fa3f0a4f46dcc13a5957904d77e5802f81&epoch=0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/pkgconf-m4@2.1.0-3.el10?arch=noarch&checksum=sha256:f6a99c6e64b9358a0b4db60e4fb2b5c858eb0487a504690e80d1b84b9d044995&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/pkgconf-pkg-config@2.1.0-3.el10?arch=aarch64&checksum=sha256:e3fdfa8044e29a44285760db8e765c0d726468bdcb11c9097f3f07a5e14c7749&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/pkgconf-pkg-config@2.1.0-3.el10?arch=x86_64&checksum=sha256:b90a31630640ca9a05ba842032ccbe7ae786318bb808ffb49f252acdb1419235&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/pkgconf@2.1.0-3.el10?arch=aarch64&checksum=sha256:0ead3befa3f846feaccf78813a7cd0858e81b0de8b658ea7a6aef69ec40bc337&repository_id=ubi-10-baseos-rpms",
         "pkg:rpm/redhat/pkgconf@2.1.0-3.el10?arch=x86_64&checksum=sha256:63c965654dfd260d755bd36bdb19ced0036aa4c1e2b64d726c95fad98b2dc041&repository_id=ubi-10-baseos-rpms",
+        "pkg:rpm/redhat/subversion-libs@1.14.5-3.el10?arch=aarch64&checksum=sha256:728ff6f51b7fd4bff1695755fa429f3b61b192c5a1cabd3a106190e89c0059e0&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/subversion-libs@1.14.5-3.el10?arch=x86_64&checksum=sha256:e7d1379a03bb05fd6db7a06cc72562c82e387e60fe8568b7748d191f8abc8b69&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/subversion@1.14.5-3.el10?arch=aarch64&checksum=sha256:497f14a442063e8b6e503ab006c5fdddfcf365aeac8df637df548f2ae9315bee&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/subversion@1.14.5-3.el10?arch=x86_64&checksum=sha256:255c26aec3a47b57e66dbfff334fe9af48439efcc782132c5e5b3239c78699a1&repository_id=ubi-10-appstream-rpms",
+        "pkg:rpm/redhat/utf8proc@2.7.0-9.el10?arch=aarch64&checksum=sha256:b1ecae2b4b270f277537e101146cd4e4c5cb6a9576c7823ffb5b5d8ca3045edf&repository_id=ubi-10-appstream-rpms",
         "pkg:rpm/redhat/utf8proc@2.7.0-9.el10?arch=x86_64&checksum=sha256:5c04230a07c93e0470781b7a803722828804e414ba447a16d7320282619f866d&repository_id=ubi-10-appstream-rpms"
       ],
       "text": "hermeto:backend:rpm",
@@ -458,7 +533,7 @@
       "type": "library"
     },
     {
-      "bom-ref": "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-de2838e3dae3?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
+      "bom-ref": "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-f7d7a97a51c2?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40f7d7a97a51c22bfa098de60ae463e3020594bd96",
       "name": "example.com/greetings",
       "properties": [
         {
@@ -466,12 +541,12 @@
           "value": "hermeto"
         }
       ],
-      "purl": "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-de2838e3dae3?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
+      "purl": "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-f7d7a97a51c2?type=module&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40f7d7a97a51c22bfa098de60ae463e3020594bd96",
       "type": "library",
-      "version": "v0.0.0-19700101000000-de2838e3dae3"
+      "version": "v0.0.0-19700101000000-f7d7a97a51c2"
     },
     {
-      "bom-ref": "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-de2838e3dae3?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
+      "bom-ref": "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-f7d7a97a51c2?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40f7d7a97a51c22bfa098de60ae463e3020594bd96",
       "name": "example.com/greetings",
       "properties": [
         {
@@ -479,9 +554,9 @@
           "value": "hermeto"
         }
       ],
-      "purl": "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-de2838e3dae3?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5",
+      "purl": "pkg:golang/git.example.invalid/hermeto-tests/scenario/gomod-package@v0.0.0-19700101000000-f7d7a97a51c2?type=package&vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40f7d7a97a51c22bfa098de60ae463e3020594bd96",
       "type": "library",
-      "version": "v0.0.0-19700101000000-de2838e3dae3"
+      "version": "v0.0.0-19700101000000-f7d7a97a51c2"
     },
     {
       "bom-ref": "pkg:golang/github.com/sirupsen/logrus@v1.9.3?type=module",
@@ -1281,7 +1356,7 @@
       "type": "library"
     },
     {
-      "bom-ref": "pkg:npm/npm-package@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5#npm-package",
+      "bom-ref": "pkg:npm/npm-package@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40f7d7a97a51c22bfa098de60ae463e3020594bd96#npm-package",
       "name": "npm-package",
       "properties": [
         {
@@ -1289,7 +1364,7 @@
           "value": "hermeto"
         }
       ],
-      "purl": "pkg:npm/npm-package@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40de2838e3dae3f302eb7bc696555e37802ff213f5#npm-package",
+      "purl": "pkg:npm/npm-package@1.0.0?vcs_url=git%2Bhttps://git.example.invalid/hermeto-tests/scenario.git%40f7d7a97a51c22bfa098de60ae463e3020594bd96#npm-package",
       "type": "library",
       "version": "1.0.0"
     },
@@ -1307,6 +1382,19 @@
       "version": "19.1.0"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/apr-util-lmdb@1.6.3-23.el10_2.1?arch=aarch64&checksum=sha256:6bfef3cc500f427fbbdf0c67e2741c4b4e4805dfd9da3ec62e700ec8b86388ec&repository_id=ubi-10-appstream-rpms",
+      "name": "apr-util-lmdb",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/apr-util-lmdb@1.6.3-23.el10_2.1?arch=aarch64&checksum=sha256:6bfef3cc500f427fbbdf0c67e2741c4b4e4805dfd9da3ec62e700ec8b86388ec&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.6.3-23.el10_2.1"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/apr-util-lmdb@1.6.3-23.el10_2.1?arch=x86_64&checksum=sha256:828d1b9054655bcd3d5ccfea75c58b22198d051217b2e62bddffe7101612c898&repository_id=ubi-10-appstream-rpms",
       "name": "apr-util-lmdb",
       "properties": [
@@ -1316,6 +1404,19 @@
         }
       ],
       "purl": "pkg:rpm/redhat/apr-util-lmdb@1.6.3-23.el10_2.1?arch=x86_64&checksum=sha256:828d1b9054655bcd3d5ccfea75c58b22198d051217b2e62bddffe7101612c898&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.6.3-23.el10_2.1"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/apr-util-openssl@1.6.3-23.el10_2.1?arch=aarch64&checksum=sha256:33bfc0a3438223890fb2a7874e581f6d73565198ec874df54ab0889c5466473f&repository_id=ubi-10-appstream-rpms",
+      "name": "apr-util-openssl",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/apr-util-openssl@1.6.3-23.el10_2.1?arch=aarch64&checksum=sha256:33bfc0a3438223890fb2a7874e581f6d73565198ec874df54ab0889c5466473f&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "1.6.3-23.el10_2.1"
     },
@@ -1333,6 +1434,19 @@
       "version": "1.6.3-23.el10_2.1"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/apr-util@1.6.3-23.el10_2.1?arch=aarch64&checksum=sha256:5c989827ea8eb30b0d669103868f116a2caea8bfa78f9044216cc747577871e5&repository_id=ubi-10-appstream-rpms",
+      "name": "apr-util",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/apr-util@1.6.3-23.el10_2.1?arch=aarch64&checksum=sha256:5c989827ea8eb30b0d669103868f116a2caea8bfa78f9044216cc747577871e5&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.6.3-23.el10_2.1"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/apr-util@1.6.3-23.el10_2.1?arch=x86_64&checksum=sha256:e715db5124ac3f11602a70371445f1b64cf625abacce80457f07b9807761b17c&repository_id=ubi-10-appstream-rpms",
       "name": "apr-util",
       "properties": [
@@ -1344,6 +1458,19 @@
       "purl": "pkg:rpm/redhat/apr-util@1.6.3-23.el10_2.1?arch=x86_64&checksum=sha256:e715db5124ac3f11602a70371445f1b64cf625abacce80457f07b9807761b17c&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "1.6.3-23.el10_2.1"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/apr@1.7.5-3.el10?arch=aarch64&checksum=sha256:7ea7c9f6af8024144fd7a417ec09de4b1859ef12c7998d1e40c68df80e71770d&repository_id=ubi-10-appstream-rpms",
+      "name": "apr",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/apr@1.7.5-3.el10?arch=aarch64&checksum=sha256:7ea7c9f6af8024144fd7a417ec09de4b1859ef12c7998d1e40c68df80e71770d&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.7.5-3.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/apr@1.7.5-3.el10?arch=x86_64&checksum=sha256:fa3e93365206a18e39fcb76787f4027a7537f7d3a2e4eb28346082a46c3ac57c&repository_id=ubi-10-appstream-rpms",
@@ -1359,6 +1486,19 @@
       "version": "1.7.5-3.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/binutils-gold@2.41-63.el10?arch=aarch64&checksum=sha256:2216002e9e74611aaf021a616b92ac6e6138aefa8b09b2098332e43b3b3b554a&repository_id=ubi-10-baseos-rpms",
+      "name": "binutils-gold",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/binutils-gold@2.41-63.el10?arch=aarch64&checksum=sha256:2216002e9e74611aaf021a616b92ac6e6138aefa8b09b2098332e43b3b3b554a&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.41-63.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/binutils-gold@2.41-63.el10?arch=x86_64&checksum=sha256:da272acde4bce4b8421c3b5ac9940f0bd8a9f3d88176769e05687d59ce700552&repository_id=ubi-10-baseos-rpms",
       "name": "binutils-gold",
       "properties": [
@@ -1368,6 +1508,19 @@
         }
       ],
       "purl": "pkg:rpm/redhat/binutils-gold@2.41-63.el10?arch=x86_64&checksum=sha256:da272acde4bce4b8421c3b5ac9940f0bd8a9f3d88176769e05687d59ce700552&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.41-63.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/binutils@2.41-63.el10?arch=aarch64&checksum=sha256:2769d9fcb49b432600267e90437889cfa2aeb1ed31179c550bf108a699405ea6&repository_id=ubi-10-baseos-rpms",
+      "name": "binutils",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/binutils@2.41-63.el10?arch=aarch64&checksum=sha256:2769d9fcb49b432600267e90437889cfa2aeb1ed31179c550bf108a699405ea6&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "2.41-63.el10"
     },
@@ -1385,6 +1538,19 @@
       "version": "2.41-63.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/c-ares@1.34.6-2.el10_2?arch=aarch64&checksum=sha256:07299e2ad9e153adb2b0fd8d491760535141f4bbdee9fd77be6f8ca803da120a&repository_id=ubi-10-baseos-rpms",
+      "name": "c-ares",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/c-ares@1.34.6-2.el10_2?arch=aarch64&checksum=sha256:07299e2ad9e153adb2b0fd8d491760535141f4bbdee9fd77be6f8ca803da120a&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "1.34.6-2.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/c-ares@1.34.6-2.el10_2?arch=x86_64&checksum=sha256:4d973e180e78f109489e33534a1121f4315edf70e0ed3fe75779dca1786f763e&repository_id=ubi-10-baseos-rpms",
       "name": "c-ares",
       "properties": [
@@ -1396,6 +1562,19 @@
       "purl": "pkg:rpm/redhat/c-ares@1.34.6-2.el10_2?arch=x86_64&checksum=sha256:4d973e180e78f109489e33534a1121f4315edf70e0ed3fe75779dca1786f763e&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "1.34.6-2.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/cpp@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:0134a1bd44610567f30d074ecc97c14bab45e238b25177991ca302873c9fe21a&repository_id=ubi-10-appstream-rpms",
+      "name": "cpp",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/cpp@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:0134a1bd44610567f30d074ecc97c14bab45e238b25177991ca302873c9fe21a&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "14.3.1-4.4.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/cpp@14.3.1-4.4.el10?arch=x86_64&checksum=sha256:52a30ef8bfce05a3a5417f19eb141c566c33d17891c23af93d29b2744104ed7c&repository_id=ubi-10-appstream-rpms",
@@ -1411,6 +1590,19 @@
       "version": "14.3.1-4.4.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/cyrus-sasl-lib@2.1.28-30.el10_2?arch=aarch64&checksum=sha256:8e3859b5fdd7fe84486958786c2d6d9c7b0e42fef6198eb52fa6d0a560c42dad&repository_id=ubi-10-baseos-rpms",
+      "name": "cyrus-sasl-lib",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/cyrus-sasl-lib@2.1.28-30.el10_2?arch=aarch64&checksum=sha256:8e3859b5fdd7fe84486958786c2d6d9c7b0e42fef6198eb52fa6d0a560c42dad&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.1.28-30.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/cyrus-sasl-lib@2.1.28-30.el10_2?arch=x86_64&checksum=sha256:6c61ebc24e3acb4f6adc12e16e982d9759ff22a0f86d9e15009dedf20c70244d&repository_id=ubi-10-baseos-rpms",
       "name": "cyrus-sasl-lib",
       "properties": [
@@ -1424,6 +1616,19 @@
       "version": "2.1.28-30.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/elfutils-debuginfod-client@0.194-2.el10_2?arch=aarch64&checksum=sha256:a2d93995a8810dd8fa5c5cf6926eae02f104a3d6d99a0a7c73902d1584e70569&repository_id=ubi-10-baseos-rpms",
+      "name": "elfutils-debuginfod-client",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/elfutils-debuginfod-client@0.194-2.el10_2?arch=aarch64&checksum=sha256:a2d93995a8810dd8fa5c5cf6926eae02f104a3d6d99a0a7c73902d1584e70569&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "0.194-2.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/elfutils-debuginfod-client@0.194-2.el10_2?arch=x86_64&checksum=sha256:41d8283ea8b643836aa1885a79c55919885d2009bdf31d81b35c179877d9a483&repository_id=ubi-10-baseos-rpms",
       "name": "elfutils-debuginfod-client",
       "properties": [
@@ -1435,6 +1640,19 @@
       "purl": "pkg:rpm/redhat/elfutils-debuginfod-client@0.194-2.el10_2?arch=x86_64&checksum=sha256:41d8283ea8b643836aa1885a79c55919885d2009bdf31d81b35c179877d9a483&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "0.194-2.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/gcc@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:e78b091cd235ee71a243ac54f8605b7a5e817c7284ddc4beea2792825341b896&repository_id=ubi-10-appstream-rpms",
+      "name": "gcc",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/gcc@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:e78b091cd235ee71a243ac54f8605b7a5e817c7284ddc4beea2792825341b896&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "14.3.1-4.4.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/gcc@14.3.1-4.4.el10?arch=x86_64&checksum=sha256:ccba654a3d240e2a3a3c4a1c3c2f8b1adb841db4f69879c823613735476765d1&repository_id=ubi-10-appstream-rpms",
@@ -1463,6 +1681,19 @@
       "version": "2.52.0-1.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/git-core@2.52.0-1.el10?arch=aarch64&checksum=sha256:fc11e7fda96ac74d76c9393e34d86a966fd2f0f3f10b8ab3295e7135d5f2ef1e&repository_id=ubi-10-appstream-rpms",
+      "name": "git-core",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/git-core@2.52.0-1.el10?arch=aarch64&checksum=sha256:fc11e7fda96ac74d76c9393e34d86a966fd2f0f3f10b8ab3295e7135d5f2ef1e&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "2.52.0-1.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/git-core@2.52.0-1.el10?arch=x86_64&checksum=sha256:bb244ca5fe4ad18b8e628861556b57569d51546d3e4f2a3f478dabc0f158712f&repository_id=ubi-10-appstream-rpms",
       "name": "git-core",
       "properties": [
@@ -1472,6 +1703,19 @@
         }
       ],
       "purl": "pkg:rpm/redhat/git-core@2.52.0-1.el10?arch=x86_64&checksum=sha256:bb244ca5fe4ad18b8e628861556b57569d51546d3e4f2a3f478dabc0f158712f&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "2.52.0-1.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/git@2.52.0-1.el10?arch=aarch64&checksum=sha256:9967a7776580644099e36550cbf54e76d5e9392b78b4f0e1710394668fb56376&repository_id=ubi-10-appstream-rpms",
+      "name": "git",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/git@2.52.0-1.el10?arch=aarch64&checksum=sha256:9967a7776580644099e36550cbf54e76d5e9392b78b4f0e1710394668fb56376&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "2.52.0-1.el10"
     },
@@ -1489,6 +1733,19 @@
       "version": "2.52.0-1.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/glibc-common@2.39-128.el10_2?arch=aarch64&checksum=sha256:b4b8734b72bf13dc204d564c1130f1b10c443931ac6c7e5c26e9425209a6a8bd&repository_id=ubi-10-baseos-rpms",
+      "name": "glibc-common",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/glibc-common@2.39-128.el10_2?arch=aarch64&checksum=sha256:b4b8734b72bf13dc204d564c1130f1b10c443931ac6c7e5c26e9425209a6a8bd&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.39-128.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/glibc-common@2.39-128.el10_2?arch=x86_64&checksum=sha256:18044ab8318d974b54cd3ef812340a7cc44242cd32fc3db45b90816dceee7372&repository_id=ubi-10-baseos-rpms",
       "name": "glibc-common",
       "properties": [
@@ -1498,6 +1755,19 @@
         }
       ],
       "purl": "pkg:rpm/redhat/glibc-common@2.39-128.el10_2?arch=x86_64&checksum=sha256:18044ab8318d974b54cd3ef812340a7cc44242cd32fc3db45b90816dceee7372&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.39-128.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/glibc-devel@2.39-128.el10_2?arch=aarch64&checksum=sha256:e40ea22b35db21c29d2226288d65a88bb4b37651faeb98f60c4baa723f76e3b9&repository_id=ubi-10-appstream-rpms",
+      "name": "glibc-devel",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/glibc-devel@2.39-128.el10_2?arch=aarch64&checksum=sha256:e40ea22b35db21c29d2226288d65a88bb4b37651faeb98f60c4baa723f76e3b9&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "2.39-128.el10_2"
     },
@@ -1515,6 +1785,19 @@
       "version": "2.39-128.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/glibc-langpack-en@2.39-128.el10_2?arch=aarch64&checksum=sha256:0860f38e5e00d98d148ba26fb652b917faced6a7d6105e96572e132753898c5f&repository_id=ubi-10-baseos-rpms",
+      "name": "glibc-langpack-en",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/glibc-langpack-en@2.39-128.el10_2?arch=aarch64&checksum=sha256:0860f38e5e00d98d148ba26fb652b917faced6a7d6105e96572e132753898c5f&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.39-128.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/glibc-langpack-en@2.39-128.el10_2?arch=x86_64&checksum=sha256:266458a6a80ea817983b88bc9ce514d8ba2af16fd9579b52a452d732bce994be&repository_id=ubi-10-baseos-rpms",
       "name": "glibc-langpack-en",
       "properties": [
@@ -1524,6 +1807,19 @@
         }
       ],
       "purl": "pkg:rpm/redhat/glibc-langpack-en@2.39-128.el10_2?arch=x86_64&checksum=sha256:266458a6a80ea817983b88bc9ce514d8ba2af16fd9579b52a452d732bce994be&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.39-128.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/glibc-minimal-langpack@2.39-128.el10_2?arch=aarch64&checksum=sha256:27c2f175eb9b74bc0a95425cdb2a539ffc868ae777dc362cabcc6cded0f2bd33&repository_id=ubi-10-baseos-rpms",
+      "name": "glibc-minimal-langpack",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/glibc-minimal-langpack@2.39-128.el10_2?arch=aarch64&checksum=sha256:27c2f175eb9b74bc0a95425cdb2a539ffc868ae777dc362cabcc6cded0f2bd33&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "2.39-128.el10_2"
     },
@@ -1541,6 +1837,19 @@
       "version": "2.39-128.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/glibc@2.39-128.el10_2?arch=aarch64&checksum=sha256:2ad88c46e90785bd4e185b2464832d813577898f67c7d8546f45458b3450dd30&repository_id=ubi-10-baseos-rpms",
+      "name": "glibc",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/glibc@2.39-128.el10_2?arch=aarch64&checksum=sha256:2ad88c46e90785bd4e185b2464832d813577898f67c7d8546f45458b3450dd30&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.39-128.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/glibc@2.39-128.el10_2?arch=x86_64&checksum=sha256:52abca1c1e3fa18532631d7a995c2c193739e226569bc6366ad372f60796599f&repository_id=ubi-10-baseos-rpms",
       "name": "glibc",
       "properties": [
@@ -1554,6 +1863,19 @@
       "version": "2.39-128.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/golang-bin@1.26.7-1.el10_2?arch=aarch64&checksum=sha256:e9b6f1e27d7eb0af41ccb8546d09aff75aca8b40a027bd5e10dc7d586c3fb2ea&repository_id=ubi-10-appstream-rpms",
+      "name": "golang-bin",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/golang-bin@1.26.7-1.el10_2?arch=aarch64&checksum=sha256:e9b6f1e27d7eb0af41ccb8546d09aff75aca8b40a027bd5e10dc7d586c3fb2ea&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.26.7-1.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/golang-bin@1.26.7-1.el10_2?arch=x86_64&checksum=sha256:90e7cacb08933e095b2013aae11c50f7ab4fda8cbe71f050b897fb41336e018c&repository_id=ubi-10-appstream-rpms",
       "name": "golang-bin",
       "properties": [
@@ -1563,6 +1885,19 @@
         }
       ],
       "purl": "pkg:rpm/redhat/golang-bin@1.26.7-1.el10_2?arch=x86_64&checksum=sha256:90e7cacb08933e095b2013aae11c50f7ab4fda8cbe71f050b897fb41336e018c&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.26.7-1.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/golang-race@1.26.7-1.el10_2?arch=aarch64&checksum=sha256:5e4245d3b681f571df191799ddbb808c9ea01eb2446efcb426b79ac6c00e6a96&repository_id=ubi-10-appstream-rpms",
+      "name": "golang-race",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/golang-race@1.26.7-1.el10_2?arch=aarch64&checksum=sha256:5e4245d3b681f571df191799ddbb808c9ea01eb2446efcb426b79ac6c00e6a96&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "1.26.7-1.el10_2"
     },
@@ -1593,6 +1928,19 @@
       "version": "1.26.7-1.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/golang@1.26.7-1.el10_2?arch=aarch64&checksum=sha256:dc81977839cbf3d6cb687f23092f8de55152e10766aaa6ac75584ea646a7e6af&repository_id=ubi-10-appstream-rpms",
+      "name": "golang",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/golang@1.26.7-1.el10_2?arch=aarch64&checksum=sha256:dc81977839cbf3d6cb687f23092f8de55152e10766aaa6ac75584ea646a7e6af&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.26.7-1.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/golang@1.26.7-1.el10_2?arch=x86_64&checksum=sha256:ee945bd180f1683b9e29a77fa1cd12842c759f95796385e3248bb73a5f27cd79&repository_id=ubi-10-appstream-rpms",
       "name": "golang",
       "properties": [
@@ -1604,6 +1952,19 @@
       "purl": "pkg:rpm/redhat/golang@1.26.7-1.el10_2?arch=x86_64&checksum=sha256:ee945bd180f1683b9e29a77fa1cd12842c759f95796385e3248bb73a5f27cd79&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "1.26.7-1.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/groff-base@1.23.0-10.el10?arch=aarch64&checksum=sha256:6081ba010c6814cbe5d4e1c752c6f0381de6c4e6193e1802742f69cde94f3f3d&repository_id=ubi-10-baseos-rpms",
+      "name": "groff-base",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/groff-base@1.23.0-10.el10?arch=aarch64&checksum=sha256:6081ba010c6814cbe5d4e1c752c6f0381de6c4e6193e1802742f69cde94f3f3d&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "1.23.0-10.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/groff-base@1.23.0-10.el10?arch=x86_64&checksum=sha256:fe7aaba08cf90b86523b7435aa4caaf08942ec82b04129e44435a3013555c6b3&repository_id=ubi-10-baseos-rpms",
@@ -1619,6 +1980,19 @@
       "version": "1.23.0-10.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/jansson@2.14-3.el10?arch=aarch64&checksum=sha256:c086696b0319fe183481eeb8a8f61679fe538f14e78fe83b9bb7995095f9d701&repository_id=ubi-10-baseos-rpms",
+      "name": "jansson",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/jansson@2.14-3.el10?arch=aarch64&checksum=sha256:c086696b0319fe183481eeb8a8f61679fe538f14e78fe83b9bb7995095f9d701&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.14-3.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/jansson@2.14-3.el10?arch=x86_64&checksum=sha256:b5d6eeea14961f64ece8b3bbefeb53a61424822ccbaedb833f7fc7e50f6707c5&repository_id=ubi-10-baseos-rpms",
       "name": "jansson",
       "properties": [
@@ -1630,6 +2004,19 @@
       "purl": "pkg:rpm/redhat/jansson@2.14-3.el10?arch=x86_64&checksum=sha256:b5d6eeea14961f64ece8b3bbefeb53a61424822ccbaedb833f7fc7e50f6707c5&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "2.14-3.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/kernel-headers@6.12.0-211.55.1.el10_2?arch=aarch64&checksum=sha256:c8b909c83e6b8ed1af0c95a9543e6e1e751d30f885ce219f86d1b620b84796de&repository_id=ubi-10-appstream-rpms",
+      "name": "kernel-headers",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/kernel-headers@6.12.0-211.55.1.el10_2?arch=aarch64&checksum=sha256:c8b909c83e6b8ed1af0c95a9543e6e1e751d30f885ce219f86d1b620b84796de&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "6.12.0-211.55.1.el10_2"
     },
     {
       "bom-ref": "pkg:rpm/redhat/kernel-headers@6.12.0-211.55.1.el10_2?arch=x86_64&checksum=sha256:0a38e481e5e4b5f642639625bef1b9c02d80d2ab4984e1ca280a88be29a65885&repository_id=ubi-10-appstream-rpms",
@@ -1645,6 +2032,19 @@
       "version": "6.12.0-211.55.1.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/less@661-3.el10?arch=aarch64&checksum=sha256:4286936967a33f130b086f79f43350cb0d5da452494e93ed92f24d1c73acbb30&repository_id=ubi-10-baseos-rpms",
+      "name": "less",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/less@661-3.el10?arch=aarch64&checksum=sha256:4286936967a33f130b086f79f43350cb0d5da452494e93ed92f24d1c73acbb30&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "661-3.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/less@661-3.el10?arch=x86_64&checksum=sha256:7a785313031788418857f3ef6a82617ad5527e56153174ac44482f74289d1f33&repository_id=ubi-10-baseos-rpms",
       "name": "less",
       "properties": [
@@ -1656,6 +2056,45 @@
       "purl": "pkg:rpm/redhat/less@661-3.el10?arch=x86_64&checksum=sha256:7a785313031788418857f3ef6a82617ad5527e56153174ac44482f74289d1f33&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "661-3.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/libasan@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:f4cf89957e639ae03c2a2e2586ba7f32e4c29d8d9ca101b3c9fdb5fbc4fc4103&repository_id=ubi-10-appstream-rpms",
+      "name": "libasan",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libasan@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:f4cf89957e639ae03c2a2e2586ba7f32e4c29d8d9ca101b3c9fdb5fbc4fc4103&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "14.3.1-4.4.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/libatomic@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:59cb227257420e69536897631f060c29e465ed41374888709f73d5639d97a0bd&repository_id=ubi-10-baseos-rpms",
+      "name": "libatomic",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libatomic@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:59cb227257420e69536897631f060c29e465ed41374888709f73d5639d97a0bd&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "14.3.1-4.4.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/libbrotli@1.1.0-7.el10_1?arch=aarch64&checksum=sha256:652770c1f5a3a3d438da8dabe21809c534791a0a1e63ba5aadc3a9efd2b6022c&repository_id=ubi-10-baseos-rpms",
+      "name": "libbrotli",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libbrotli@1.1.0-7.el10_1?arch=aarch64&checksum=sha256:652770c1f5a3a3d438da8dabe21809c534791a0a1e63ba5aadc3a9efd2b6022c&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "1.1.0-7.el10_1"
     },
     {
       "bom-ref": "pkg:rpm/redhat/libbrotli@1.1.0-7.el10_1?arch=x86_64&checksum=sha256:894800ee7893f8e4aa1d3870afb22b54d92624134bc7cf5d2cdc1a1db92366db&repository_id=ubi-10-baseos-rpms",
@@ -1671,6 +2110,19 @@
       "version": "1.1.0-7.el10_1"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/libcbor@0.11.0-3.el10?arch=aarch64&checksum=sha256:9da29faccf9503c3e8edb7641f2c4d80abd875ace48774309ed9fe7cf01b8347&repository_id=ubi-10-baseos-rpms",
+      "name": "libcbor",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libcbor@0.11.0-3.el10?arch=aarch64&checksum=sha256:9da29faccf9503c3e8edb7641f2c4d80abd875ace48774309ed9fe7cf01b8347&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "0.11.0-3.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/libcbor@0.11.0-3.el10?arch=x86_64&checksum=sha256:fdf8446ec31ab2efddc92e0164946192bcec3b8290a3a810aa01418cdc3522c8&repository_id=ubi-10-baseos-rpms",
       "name": "libcbor",
       "properties": [
@@ -1682,6 +2134,19 @@
       "purl": "pkg:rpm/redhat/libcbor@0.11.0-3.el10?arch=x86_64&checksum=sha256:fdf8446ec31ab2efddc92e0164946192bcec3b8290a3a810aa01418cdc3522c8&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "0.11.0-3.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/libedit@3.1-52.20230828cvs.el10?arch=aarch64&checksum=sha256:edede3ee0501345f472dbca12e9f1fdec315dcf023ee9de175ae046820013067&repository_id=ubi-10-baseos-rpms",
+      "name": "libedit",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libedit@3.1-52.20230828cvs.el10?arch=aarch64&checksum=sha256:edede3ee0501345f472dbca12e9f1fdec315dcf023ee9de175ae046820013067&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "3.1-52.20230828cvs.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/libedit@3.1-52.20230828cvs.el10?arch=x86_64&checksum=sha256:d984e5aa4856820528bd2829f086c2f3883173b91daa0a304af215e3a0c6a6be&repository_id=ubi-10-baseos-rpms",
@@ -1697,6 +2162,19 @@
       "version": "3.1-52.20230828cvs.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/libfido2@1.14.0-7.el10?arch=aarch64&checksum=sha256:0ff866807ed52896b9e01dc423f051747a892b21bd332a11b84f6659b5bbeebd&repository_id=ubi-10-baseos-rpms",
+      "name": "libfido2",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libfido2@1.14.0-7.el10?arch=aarch64&checksum=sha256:0ff866807ed52896b9e01dc423f051747a892b21bd332a11b84f6659b5bbeebd&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "1.14.0-7.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/libfido2@1.14.0-7.el10?arch=x86_64&checksum=sha256:132ad4a76f742a97a670255869b9422e38dfa5a6885c474963242d4a0c50a088&repository_id=ubi-10-baseos-rpms",
       "name": "libfido2",
       "properties": [
@@ -1708,6 +2186,19 @@
       "purl": "pkg:rpm/redhat/libfido2@1.14.0-7.el10?arch=x86_64&checksum=sha256:132ad4a76f742a97a670255869b9422e38dfa5a6885c474963242d4a0c50a088&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "1.14.0-7.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/libmpc@1.3.1-7.el10?arch=aarch64&checksum=sha256:9fb353bc4d020f1a1634aceab84c4889c1193aad607c3eb603bc5bb02127556e&repository_id=ubi-10-appstream-rpms",
+      "name": "libmpc",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libmpc@1.3.1-7.el10?arch=aarch64&checksum=sha256:9fb353bc4d020f1a1634aceab84c4889c1193aad607c3eb603bc5bb02127556e&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.3.1-7.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/libmpc@1.3.1-7.el10?arch=x86_64&checksum=sha256:0ffe6cc4aa8936e1ed0d807c8bb059a864aa5cb687cde85f211f3d050a45a1a2&repository_id=ubi-10-appstream-rpms",
@@ -1723,6 +2214,19 @@
       "version": "1.3.1-7.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/libpkgconf@2.1.0-3.el10?arch=aarch64&checksum=sha256:2908c348489009174b1a4b2fbccd40abad6a5f20635e3bd481abd0da9d585f14&repository_id=ubi-10-baseos-rpms",
+      "name": "libpkgconf",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libpkgconf@2.1.0-3.el10?arch=aarch64&checksum=sha256:2908c348489009174b1a4b2fbccd40abad6a5f20635e3bd481abd0da9d585f14&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.1.0-3.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/libpkgconf@2.1.0-3.el10?arch=x86_64&checksum=sha256:3c771e6212564874eb7e6200f22cb2e05265e7319984590c0f4de3eb5733b75f&repository_id=ubi-10-baseos-rpms",
       "name": "libpkgconf",
       "properties": [
@@ -1734,6 +2238,19 @@
       "purl": "pkg:rpm/redhat/libpkgconf@2.1.0-3.el10?arch=x86_64&checksum=sha256:3c771e6212564874eb7e6200f22cb2e05265e7319984590c0f4de3eb5733b75f&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "2.1.0-3.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/libserf@1.3.10-7.el10?arch=aarch64&checksum=sha256:654d018cbe65dd112e981601821b80b5c9d72c5ae3f46a1892a3c96bec6627d9&repository_id=ubi-10-appstream-rpms",
+      "name": "libserf",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libserf@1.3.10-7.el10?arch=aarch64&checksum=sha256:654d018cbe65dd112e981601821b80b5c9d72c5ae3f46a1892a3c96bec6627d9&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.3.10-7.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/libserf@1.3.10-7.el10?arch=x86_64&checksum=sha256:aacb3db4118c92c0311489d013ca3a2c9beed54d184bc78e266aa4f4a524c306&repository_id=ubi-10-appstream-rpms",
@@ -1749,6 +2266,32 @@
       "version": "1.3.10-7.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/libubsan@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:39a93a800b0e9dd81ff3592e8570a1834e628b0fc141c4c6aeb7db1ec9ecb428&repository_id=ubi-10-appstream-rpms",
+      "name": "libubsan",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libubsan@14.3.1-4.4.el10?arch=aarch64&checksum=sha256:39a93a800b0e9dd81ff3592e8570a1834e628b0fc141c4c6aeb7db1ec9ecb428&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "14.3.1-4.4.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/libuv@1.52.1-1.el10_2?arch=aarch64&checksum=sha256:37afad9b1f684bf47b88dbd2388b870582f5dbbee17702ded4f093d424754485&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "name": "libuv",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libuv@1.52.1-1.el10_2?arch=aarch64&checksum=sha256:37afad9b1f684bf47b88dbd2388b870582f5dbbee17702ded4f093d424754485&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1:1.52.1-1.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/libuv@1.52.1-1.el10_2?arch=x86_64&checksum=sha256:46ff203b97efdfdc81764b7eca1f56b71d26afd16fcf26db5e86afbc0fcaa73d&epoch=1&repository_id=ubi-10-appstream-rpms",
       "name": "libuv",
       "properties": [
@@ -1760,6 +2303,19 @@
       "purl": "pkg:rpm/redhat/libuv@1.52.1-1.el10_2?arch=x86_64&checksum=sha256:46ff203b97efdfdc81764b7eca1f56b71d26afd16fcf26db5e86afbc0fcaa73d&epoch=1&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "1:1.52.1-1.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/libxcrypt-devel@4.4.36-10.el10?arch=aarch64&checksum=sha256:7244a65268c3523d00b24ab0f4b99f97bf7876a569ba773791ca0dc6d4d02d79&repository_id=ubi-10-appstream-rpms",
+      "name": "libxcrypt-devel",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/libxcrypt-devel@4.4.36-10.el10?arch=aarch64&checksum=sha256:7244a65268c3523d00b24ab0f4b99f97bf7876a569ba773791ca0dc6d4d02d79&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "4.4.36-10.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/libxcrypt-devel@4.4.36-10.el10?arch=x86_64&checksum=sha256:5e98ac0095da4e23b8a7b0dfc8d6fc97b0fa0d6c5d7bb0d70fe1dbf97ae64eb6&repository_id=ubi-10-appstream-rpms",
@@ -1775,6 +2331,19 @@
       "version": "4.4.36-10.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/lmdb-libs@0.9.32-4.el10?arch=aarch64&checksum=sha256:055357d2610b0336f9e57fa486b5cd26c40c6df3e3f6f4d5cbd2e9062aaa1de9&repository_id=ubi-10-baseos-rpms",
+      "name": "lmdb-libs",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/lmdb-libs@0.9.32-4.el10?arch=aarch64&checksum=sha256:055357d2610b0336f9e57fa486b5cd26c40c6df3e3f6f4d5cbd2e9062aaa1de9&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "0.9.32-4.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/lmdb-libs@0.9.32-4.el10?arch=x86_64&checksum=sha256:83b34a97fc0201716a490c4ccd64d6119d2ccd2d84160d0ad146934cfee36522&repository_id=ubi-10-baseos-rpms",
       "name": "lmdb-libs",
       "properties": [
@@ -1788,6 +2357,19 @@
       "version": "0.9.32-4.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/make@4.4.1-9.el10?arch=aarch64&checksum=sha256:c769abf96f39bf5c24a47f21191ecfc01bddca35203e8798da6adfb94fb45981&epoch=1&repository_id=ubi-10-baseos-rpms",
+      "name": "make",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/make@4.4.1-9.el10?arch=aarch64&checksum=sha256:c769abf96f39bf5c24a47f21191ecfc01bddca35203e8798da6adfb94fb45981&epoch=1&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "1:4.4.1-9.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/make@4.4.1-9.el10?arch=x86_64&checksum=sha256:1c7b61c065106c0eb3a958e55ffbe37734aebcf440b0c36435ca7eb41b8e0110&epoch=1&repository_id=ubi-10-baseos-rpms",
       "name": "make",
       "properties": [
@@ -1799,6 +2381,19 @@
       "purl": "pkg:rpm/redhat/make@4.4.1-9.el10?arch=x86_64&checksum=sha256:1c7b61c065106c0eb3a958e55ffbe37734aebcf440b0c36435ca7eb41b8e0110&epoch=1&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "1:4.4.1-9.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/ncurses@6.4-15.20240127.el10_1?arch=aarch64&checksum=sha256:fd6df1d2d26359e5cffe89bcbaca398a246b93fe56c6889e94586af46de48f55&repository_id=ubi-10-baseos-rpms",
+      "name": "ncurses",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/ncurses@6.4-15.20240127.el10_1?arch=aarch64&checksum=sha256:fd6df1d2d26359e5cffe89bcbaca398a246b93fe56c6889e94586af46de48f55&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "6.4-15.20240127.el10_1"
     },
     {
       "bom-ref": "pkg:rpm/redhat/ncurses@6.4-15.20240127.el10_1?arch=x86_64&checksum=sha256:420a86b376c70f56cd06f8cea4614b7c4287223a4602b2d6e46e54cd7778e398&repository_id=ubi-10-baseos-rpms",
@@ -1827,6 +2422,19 @@
       "version": "1:22.23.2-1.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/nodejs-full-i18n@22.23.2-1.el10_2?arch=aarch64&checksum=sha256:076135a466d2ebd1319ecbd9574ae6c22045b84eb18fcc8cc2563b849b48827a&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "name": "nodejs-full-i18n",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/nodejs-full-i18n@22.23.2-1.el10_2?arch=aarch64&checksum=sha256:076135a466d2ebd1319ecbd9574ae6c22045b84eb18fcc8cc2563b849b48827a&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1:22.23.2-1.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/nodejs-full-i18n@22.23.2-1.el10_2?arch=x86_64&checksum=sha256:c02ad25a9cc8bd3eb364465ca6c6dfbfd0946d4eeaa8b05995695ae26b8bf1ef&epoch=1&repository_id=ubi-10-appstream-rpms",
       "name": "nodejs-full-i18n",
       "properties": [
@@ -1836,6 +2444,19 @@
         }
       ],
       "purl": "pkg:rpm/redhat/nodejs-full-i18n@22.23.2-1.el10_2?arch=x86_64&checksum=sha256:c02ad25a9cc8bd3eb364465ca6c6dfbfd0946d4eeaa8b05995695ae26b8bf1ef&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1:22.23.2-1.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/nodejs-libs@22.23.2-1.el10_2?arch=aarch64&checksum=sha256:47931627eba48df40343664cc7d922e6bd7766778bb8c9bcd183d1ea684b8eea&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "name": "nodejs-libs",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/nodejs-libs@22.23.2-1.el10_2?arch=aarch64&checksum=sha256:47931627eba48df40343664cc7d922e6bd7766778bb8c9bcd183d1ea684b8eea&epoch=1&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "1:22.23.2-1.el10_2"
     },
@@ -1853,6 +2474,19 @@
       "version": "1:22.23.2-1.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/nodejs-npm@10.9.8-1.22.23.2.1.el10_2?arch=aarch64&checksum=sha256:44d9c74ab888905e7b3ab1a369405c644f596e7970a11d02bf8eb3b56993937f&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "name": "nodejs-npm",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/nodejs-npm@10.9.8-1.22.23.2.1.el10_2?arch=aarch64&checksum=sha256:44d9c74ab888905e7b3ab1a369405c644f596e7970a11d02bf8eb3b56993937f&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1:10.9.8-1.22.23.2.1.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/nodejs-npm@10.9.8-1.22.23.2.1.el10_2?arch=x86_64&checksum=sha256:36edc11113245a864de4fff5299a98497dcc10cc1a0b8d28c3ec929d03d4c7e5&epoch=1&repository_id=ubi-10-appstream-rpms",
       "name": "nodejs-npm",
       "properties": [
@@ -1864,6 +2498,19 @@
       "purl": "pkg:rpm/redhat/nodejs-npm@10.9.8-1.22.23.2.1.el10_2?arch=x86_64&checksum=sha256:36edc11113245a864de4fff5299a98497dcc10cc1a0b8d28c3ec929d03d4c7e5&epoch=1&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "1:10.9.8-1.22.23.2.1.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/nodejs@22.23.2-1.el10_2?arch=aarch64&checksum=sha256:fb2a60328ad0519c29dd7d55071ed3621fed6528a3811fabcbcdeca39baf4c63&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "name": "nodejs",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/nodejs@22.23.2-1.el10_2?arch=aarch64&checksum=sha256:fb2a60328ad0519c29dd7d55071ed3621fed6528a3811fabcbcdeca39baf4c63&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1:22.23.2-1.el10_2"
     },
     {
       "bom-ref": "pkg:rpm/redhat/nodejs@22.23.2-1.el10_2?arch=x86_64&checksum=sha256:c879b5a7c70b9287c257aef0b333d9b197ec1ee915e041716bfe0df24b9d4952&epoch=1&repository_id=ubi-10-appstream-rpms",
@@ -1879,6 +2526,19 @@
       "version": "1:22.23.2-1.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/openssh-clients@9.9p1-25.el10_2?arch=aarch64&checksum=sha256:0ad46b3cd53851f65ee4145466cc3ef929c9e0c86cee26059d39cbdf26074d4b&repository_id=ubi-10-baseos-rpms",
+      "name": "openssh-clients",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/openssh-clients@9.9p1-25.el10_2?arch=aarch64&checksum=sha256:0ad46b3cd53851f65ee4145466cc3ef929c9e0c86cee26059d39cbdf26074d4b&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "9.9p1-25.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/openssh-clients@9.9p1-25.el10_2?arch=x86_64&checksum=sha256:822f2f5e93bcd8aba0af4b4bcdc0d541f83f60196ed9128f9373553daba34146&repository_id=ubi-10-baseos-rpms",
       "name": "openssh-clients",
       "properties": [
@@ -1888,6 +2548,19 @@
         }
       ],
       "purl": "pkg:rpm/redhat/openssh-clients@9.9p1-25.el10_2?arch=x86_64&checksum=sha256:822f2f5e93bcd8aba0af4b4bcdc0d541f83f60196ed9128f9373553daba34146&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "9.9p1-25.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/openssh@9.9p1-25.el10_2?arch=aarch64&checksum=sha256:efbfae2e48c491a0be07ca9d0cb9e7b7cead35aaac2fdd6f438026ebcc43fe28&repository_id=ubi-10-baseos-rpms",
+      "name": "openssh",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/openssh@9.9p1-25.el10_2?arch=aarch64&checksum=sha256:efbfae2e48c491a0be07ca9d0cb9e7b7cead35aaac2fdd6f438026ebcc43fe28&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "9.9p1-25.el10_2"
     },
@@ -1905,6 +2578,19 @@
       "version": "9.9p1-25.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/openssl-devel@3.5.8-1.el10_2?arch=aarch64&checksum=sha256:293226bf943a0b08c391e59c21e72e7394320f2f83f1bd2d94cc71461b549ca2&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "name": "openssl-devel",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/openssl-devel@3.5.8-1.el10_2?arch=aarch64&checksum=sha256:293226bf943a0b08c391e59c21e72e7394320f2f83f1bd2d94cc71461b549ca2&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1:3.5.8-1.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/openssl-devel@3.5.8-1.el10_2?arch=x86_64&checksum=sha256:b4edabb7640bdc31d4bf718070d010aeb59741beb54c16153c5d17b41e93c0df&epoch=1&repository_id=ubi-10-appstream-rpms",
       "name": "openssl-devel",
       "properties": [
@@ -1918,6 +2604,19 @@
       "version": "1:3.5.8-1.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/openssl-libs@3.5.8-1.el10_2?arch=aarch64&checksum=sha256:0a54176e12e019ecff62f41f28e2dbc5cbd31f7577f3b4ec86967b82a667f23b&epoch=1&repository_id=ubi-10-baseos-rpms",
+      "name": "openssl-libs",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/openssl-libs@3.5.8-1.el10_2?arch=aarch64&checksum=sha256:0a54176e12e019ecff62f41f28e2dbc5cbd31f7577f3b4ec86967b82a667f23b&epoch=1&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "1:3.5.8-1.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/openssl-libs@3.5.8-1.el10_2?arch=x86_64&checksum=sha256:f7a77a5c5897d4bf6e3abcf536c6d92bb60cf698db4e2334908dabdbac54486a&epoch=1&repository_id=ubi-10-baseos-rpms",
       "name": "openssl-libs",
       "properties": [
@@ -1927,6 +2626,19 @@
         }
       ],
       "purl": "pkg:rpm/redhat/openssl-libs@3.5.8-1.el10_2?arch=x86_64&checksum=sha256:f7a77a5c5897d4bf6e3abcf536c6d92bb60cf698db4e2334908dabdbac54486a&epoch=1&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "1:3.5.8-1.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/openssl@3.5.8-1.el10_2?arch=aarch64&checksum=sha256:6fd8f1eae449c55f46acaa3907310d1081739584ba03069811b8ff280494b9a7&epoch=1&repository_id=ubi-10-baseos-rpms",
+      "name": "openssl",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/openssl@3.5.8-1.el10_2?arch=aarch64&checksum=sha256:6fd8f1eae449c55f46acaa3907310d1081739584ba03069811b8ff280494b9a7&epoch=1&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "1:3.5.8-1.el10_2"
     },
@@ -1955,6 +2667,19 @@
       "purl": "pkg:rpm/redhat/perl-AutoLoader@5.74-515.el10_2?arch=noarch&checksum=sha256:bb19724c1172dc09ee19c26871152ae42fc415344f83ab2baa42aa096220a63c&epoch=0&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "0:5.74-515.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/perl-B@1.89-515.el10_2?arch=aarch64&checksum=sha256:11024abec968ed5862e8a923552c320407d9e060105678500bca9f793a9d4009&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-B",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-B@1.89-515.el10_2?arch=aarch64&checksum=sha256:11024abec968ed5862e8a923552c320407d9e060105678500bca9f793a9d4009&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "0:1.89-515.el10_2"
     },
     {
       "bom-ref": "pkg:rpm/redhat/perl-B@1.89-515.el10_2?arch=x86_64&checksum=sha256:ca48fdc20045cda96b86bd23667ea8b3d7a0a6b7302a3f4f974df74273c61d43&epoch=0&repository_id=ubi-10-appstream-rpms",
@@ -1996,6 +2721,19 @@
       "version": "0:0.68-515.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/perl-Data-Dumper@2.189-512.el10?arch=aarch64&checksum=sha256:e0fcc3f4684e15eca305a7e7b384d0203061ef430361b39647d82776789113f3&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-Data-Dumper",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-Data-Dumper@2.189-512.el10?arch=aarch64&checksum=sha256:e0fcc3f4684e15eca305a7e7b384d0203061ef430361b39647d82776789113f3&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "2.189-512.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/perl-Data-Dumper@2.189-512.el10?arch=x86_64&checksum=sha256:12f7afba0d8e2fdca00a7a391b9c536026e8c8e7ca044b42a434917a1caf56a3&repository_id=ubi-10-appstream-rpms",
       "name": "perl-Data-Dumper",
       "properties": [
@@ -2007,6 +2745,19 @@
       "purl": "pkg:rpm/redhat/perl-Data-Dumper@2.189-512.el10?arch=x86_64&checksum=sha256:12f7afba0d8e2fdca00a7a391b9c536026e8c8e7ca044b42a434917a1caf56a3&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "2.189-512.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/perl-Digest-MD5@2.59-6.el10?arch=aarch64&checksum=sha256:e972f0f2be0a1b1ee98fd0da5b8ae286b46fb67e4c2dcb86d187ac9697146f2e&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-Digest-MD5",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-Digest-MD5@2.59-6.el10?arch=aarch64&checksum=sha256:e972f0f2be0a1b1ee98fd0da5b8ae286b46fb67e4c2dcb86d187ac9697146f2e&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "2.59-6.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/perl-Digest-MD5@2.59-6.el10?arch=x86_64&checksum=sha256:e71faadc86b93185a2c41fb80f54ab4d407b85eb011013c5d31079d7aff8cc30&repository_id=ubi-10-appstream-rpms",
@@ -2035,6 +2786,19 @@
       "version": "1.20-511.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/perl-DynaLoader@1.56-515.el10_2?arch=aarch64&checksum=sha256:5f1572a4fb7f603a705aeb20fb7ed73e789523a1ac7d49edf29847740cf8666f&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-DynaLoader",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-DynaLoader@1.56-515.el10_2?arch=aarch64&checksum=sha256:5f1572a4fb7f603a705aeb20fb7ed73e789523a1ac7d49edf29847740cf8666f&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "0:1.56-515.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/perl-DynaLoader@1.56-515.el10_2?arch=x86_64&checksum=sha256:f4dc0cae55a3873176c87a86ed39663c40365db8ee68061d2745dace46192b7b&epoch=0&repository_id=ubi-10-appstream-rpms",
       "name": "perl-DynaLoader",
       "properties": [
@@ -2048,6 +2812,19 @@
       "version": "0:1.56-515.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/perl-Encode@3.21-511.el10?arch=aarch64&checksum=sha256:01e64b08e1dfd9a54a5809b7942c7f2789423a3c584a118b0d6bab3f1899b3cd&epoch=4&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-Encode",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-Encode@3.21-511.el10?arch=aarch64&checksum=sha256:01e64b08e1dfd9a54a5809b7942c7f2789423a3c584a118b0d6bab3f1899b3cd&epoch=4&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "4:3.21-511.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/perl-Encode@3.21-511.el10?arch=x86_64&checksum=sha256:9bb023e78910e4a88076d9cef63094fbfec89dfc4d7dd2e8195288ed5f8cfe3d&epoch=4&repository_id=ubi-10-appstream-rpms",
       "name": "perl-Encode",
       "properties": [
@@ -2059,6 +2836,19 @@
       "purl": "pkg:rpm/redhat/perl-Encode@3.21-511.el10?arch=x86_64&checksum=sha256:9bb023e78910e4a88076d9cef63094fbfec89dfc4d7dd2e8195288ed5f8cfe3d&epoch=4&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "4:3.21-511.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/perl-Errno@1.38-515.el10_2?arch=aarch64&checksum=sha256:b4f8407039b850d71eef4e43c92d6357fd002a1a55ede4c7877ba0ba7100576a&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-Errno",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-Errno@1.38-515.el10_2?arch=aarch64&checksum=sha256:b4f8407039b850d71eef4e43c92d6357fd002a1a55ede4c7877ba0ba7100576a&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "0:1.38-515.el10_2"
     },
     {
       "bom-ref": "pkg:rpm/redhat/perl-Errno@1.38-515.el10_2?arch=x86_64&checksum=sha256:1c56ee6d403bab3720410ab8b8a58884875613ae28b1932f624fbdeb592714d2&epoch=0&repository_id=ubi-10-appstream-rpms",
@@ -2098,6 +2888,19 @@
       "purl": "pkg:rpm/redhat/perl-Exporter@5.78-511.el10?arch=noarch&checksum=sha256:7717ade5f90dab98aea4217afdc0ffff8971ddc79a1ba34e133d4dd719e7f499&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "5.78-511.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/perl-Fcntl@1.18-515.el10_2?arch=aarch64&checksum=sha256:8b1566c4953c26e3d665e11ccf48ce582696ad949b3113b16459f40668b6ef8f&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-Fcntl",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-Fcntl@1.18-515.el10_2?arch=aarch64&checksum=sha256:8b1566c4953c26e3d665e11ccf48ce582696ad949b3113b16459f40668b6ef8f&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "0:1.18-515.el10_2"
     },
     {
       "bom-ref": "pkg:rpm/redhat/perl-Fcntl@1.18-515.el10_2?arch=x86_64&checksum=sha256:07f375ba0edff5420b17ed4206f1c78bb318ffde39eb0dc9d8f06bdffae65edf&epoch=0&repository_id=ubi-10-appstream-rpms",
@@ -2256,6 +3059,19 @@
       "version": "2.085-3.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/perl-IO@1.55-515.el10_2?arch=aarch64&checksum=sha256:0f4132fa8cea9a9e71e11db1d16647489a57b3fb0e160f2057d7a63be2dc1f02&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-IO",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-IO@1.55-515.el10_2?arch=aarch64&checksum=sha256:0f4132fa8cea9a9e71e11db1d16647489a57b3fb0e160f2057d7a63be2dc1f02&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "0:1.55-515.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/perl-IO@1.55-515.el10_2?arch=x86_64&checksum=sha256:0d36b9c2e660ac67780743996304a396afdf33ef76d56785cf41dcb47097b846&epoch=0&repository_id=ubi-10-appstream-rpms",
       "name": "perl-IO",
       "properties": [
@@ -2280,6 +3096,19 @@
       "purl": "pkg:rpm/redhat/perl-IPC-Open3@1.22-515.el10_2?arch=noarch&checksum=sha256:528428cfb77491ef21fb107294381feccc08943c031229e9aee66104aa75e6d5&epoch=0&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "0:1.22-515.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/perl-MIME-Base64@3.16-511.el10?arch=aarch64&checksum=sha256:5d6d64ea2e1d61fd38b7e4a942420fb3d42887dda51d95c4c38a7e9fcf004992&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-MIME-Base64",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-MIME-Base64@3.16-511.el10?arch=aarch64&checksum=sha256:5d6d64ea2e1d61fd38b7e4a942420fb3d42887dda51d95c4c38a7e9fcf004992&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "3.16-511.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/perl-MIME-Base64@3.16-511.el10?arch=x86_64&checksum=sha256:b42ad237a9243106c919cfd59fe863b78912c6d49f7d7b7afa649b02550fac07&repository_id=ubi-10-appstream-rpms",
@@ -2308,6 +3137,19 @@
       "version": "20231213-5.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/perl-NDBM_File@1.17-515.el10_2?arch=aarch64&checksum=sha256:70382478b7e9876cd5a582e4c7dd8e3d49a8480b69187d04fa7fea2838c3b918&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-NDBM_File",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-NDBM_File@1.17-515.el10_2?arch=aarch64&checksum=sha256:70382478b7e9876cd5a582e4c7dd8e3d49a8480b69187d04fa7fea2838c3b918&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "0:1.17-515.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/perl-NDBM_File@1.17-515.el10_2?arch=x86_64&checksum=sha256:82e12fae31f711c8a287d887afdd1969eac2541d6cf3b23a47d6e872b7a6c423&epoch=0&repository_id=ubi-10-appstream-rpms",
       "name": "perl-NDBM_File",
       "properties": [
@@ -2319,6 +3161,19 @@
       "purl": "pkg:rpm/redhat/perl-NDBM_File@1.17-515.el10_2?arch=x86_64&checksum=sha256:82e12fae31f711c8a287d887afdd1969eac2541d6cf3b23a47d6e872b7a6c423&epoch=0&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "0:1.17-515.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/perl-Net-SSLeay@1.94-8.el10?arch=aarch64&checksum=sha256:fa0029a6fa17242c46f3bceb90b8cd80cf083b4a4f18edeca24a2b98f9a3cb1f&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-Net-SSLeay",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-Net-SSLeay@1.94-8.el10?arch=aarch64&checksum=sha256:fa0029a6fa17242c46f3bceb90b8cd80cf083b4a4f18edeca24a2b98f9a3cb1f&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.94-8.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/perl-Net-SSLeay@1.94-8.el10?arch=x86_64&checksum=sha256:b81610e8911a065044d009316a4d76f9ea09e0810494b752d92273831d27f57b&repository_id=ubi-10-appstream-rpms",
@@ -2334,6 +3189,19 @@
       "version": "1.94-8.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/perl-POSIX@2.20-515.el10_2?arch=aarch64&checksum=sha256:1afe60d629dd321c914daca481f9f8c41c2e55fcb2ba8151e45b0869b2947b99&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-POSIX",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-POSIX@2.20-515.el10_2?arch=aarch64&checksum=sha256:1afe60d629dd321c914daca481f9f8c41c2e55fcb2ba8151e45b0869b2947b99&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "0:2.20-515.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/perl-POSIX@2.20-515.el10_2?arch=x86_64&checksum=sha256:b7d036db98860078d0755fa8790e69cfd6320f07d96db50b8edafaddfad5bb62&epoch=0&repository_id=ubi-10-appstream-rpms",
       "name": "perl-POSIX",
       "properties": [
@@ -2345,6 +3213,19 @@
       "purl": "pkg:rpm/redhat/perl-POSIX@2.20-515.el10_2?arch=x86_64&checksum=sha256:b7d036db98860078d0755fa8790e69cfd6320f07d96db50b8edafaddfad5bb62&epoch=0&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "0:2.20-515.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/perl-PathTools@3.91-512.el10?arch=aarch64&checksum=sha256:d080c804a84f12d80ac5567ce7783703643a2c36c5cf97cf86af3694065bc0a9&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-PathTools",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-PathTools@3.91-512.el10?arch=aarch64&checksum=sha256:d080c804a84f12d80ac5567ce7783703643a2c36c5cf97cf86af3694065bc0a9&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "3.91-512.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/perl-PathTools@3.91-512.el10?arch=x86_64&checksum=sha256:c32a4dfcd0782cbcd8560d4d5c19df5cea108d818d55461f377422f05bdd7c7d&repository_id=ubi-10-appstream-rpms",
@@ -2412,6 +3293,19 @@
       "version": "4:2.03-511.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/perl-Scalar-List-Utils@1.63-511.el10?arch=aarch64&checksum=sha256:dcd7dc76ad0abc20bc5e0729d9c4a97c7e7965eccd456650c455eb78b8a16226&epoch=5&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-Scalar-List-Utils",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-Scalar-List-Utils@1.63-511.el10?arch=aarch64&checksum=sha256:dcd7dc76ad0abc20bc5e0729d9c4a97c7e7965eccd456650c455eb78b8a16226&epoch=5&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "5:1.63-511.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/perl-Scalar-List-Utils@1.63-511.el10?arch=x86_64&checksum=sha256:0c49a699f11160173f7f96c864d64a05b0bed2ea6a6ec090aef3c3914de405dc&epoch=5&repository_id=ubi-10-appstream-rpms",
       "name": "perl-Scalar-List-Utils",
       "properties": [
@@ -2438,6 +3332,19 @@
       "version": "0:1.02-515.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/perl-Socket@2.038-511.el10?arch=aarch64&checksum=sha256:588ac121b589ad6ae952f77e9c590fecd91a7abea9be704fb537c50ea5cf73c7&epoch=4&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-Socket",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-Socket@2.038-511.el10?arch=aarch64&checksum=sha256:588ac121b589ad6ae952f77e9c590fecd91a7abea9be704fb537c50ea5cf73c7&epoch=4&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "4:2.038-511.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/perl-Socket@2.038-511.el10?arch=x86_64&checksum=sha256:a0cabaab2498a22f30eb695efc836a0245907823487c07993236c4f725569a3b&epoch=4&repository_id=ubi-10-appstream-rpms",
       "name": "perl-Socket",
       "properties": [
@@ -2449,6 +3356,19 @@
       "purl": "pkg:rpm/redhat/perl-Socket@2.038-511.el10?arch=x86_64&checksum=sha256:a0cabaab2498a22f30eb695efc836a0245907823487c07993236c4f725569a3b&epoch=4&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "4:2.038-511.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/perl-Storable@3.32-511.el10?arch=aarch64&checksum=sha256:eb04a7039d460fe5ed6c9bdef5e0996b06f950ac3f1e444bcbea0f465aad0d7f&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-Storable",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-Storable@3.32-511.el10?arch=aarch64&checksum=sha256:eb04a7039d460fe5ed6c9bdef5e0996b06f950ac3f1e444bcbea0f465aad0d7f&epoch=1&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1:3.32-511.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/perl-Storable@3.32-511.el10?arch=x86_64&checksum=sha256:c1606e0986462e8dee953955f864045b84e4efc568333c26e5bb2ab9a5102ae1&epoch=1&repository_id=ubi-10-appstream-rpms",
@@ -2501,6 +3421,19 @@
       "purl": "pkg:rpm/redhat/perl-Term-Cap@1.18-511.el10?arch=noarch&checksum=sha256:1a74bbcf53f340c2db848c898d6a1eccb296503576bd803be46716a3f2d07f05&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "1.18-511.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/perl-TermReadKey@2.38-24.el10?arch=aarch64&checksum=sha256:5cf945a563b4aabdd01c8b106b58350f0121fbc0b2dcb7e5ebb56cc2c45e4ded&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-TermReadKey",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-TermReadKey@2.38-24.el10?arch=aarch64&checksum=sha256:5cf945a563b4aabdd01c8b106b58350f0121fbc0b2dcb7e5ebb56cc2c45e4ded&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "2.38-24.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/perl-TermReadKey@2.38-24.el10?arch=x86_64&checksum=sha256:3337a0f46d16e35dd5314019f15c57d63402742816846aca591e0676603219da&repository_id=ubi-10-appstream-rpms",
@@ -2607,6 +3540,19 @@
       "version": "0:0.61.000-515.el10_2"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/perl-interpreter@5.40.2-515.el10_2?arch=aarch64&checksum=sha256:8f7cad6dd0c4c8e6ad1db7b00159c8fe85831de71199c75beca01e09dedf2776&epoch=4&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-interpreter",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-interpreter@5.40.2-515.el10_2?arch=aarch64&checksum=sha256:8f7cad6dd0c4c8e6ad1db7b00159c8fe85831de71199c75beca01e09dedf2776&epoch=4&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "4:5.40.2-515.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/perl-interpreter@5.40.2-515.el10_2?arch=x86_64&checksum=sha256:3e3e25218e1299a14cd9d48e83e666df212c1e828d433a53110f009d8da93d9d&epoch=4&repository_id=ubi-10-appstream-rpms",
       "name": "perl-interpreter",
       "properties": [
@@ -2618,6 +3564,19 @@
       "purl": "pkg:rpm/redhat/perl-interpreter@5.40.2-515.el10_2?arch=x86_64&checksum=sha256:3e3e25218e1299a14cd9d48e83e666df212c1e828d433a53110f009d8da93d9d&epoch=4&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "4:5.40.2-515.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/perl-lib@0.65-515.el10_2?arch=aarch64&checksum=sha256:2606d65e57f7ef5734743a12d7bfea93e92200f8414546c4d04471a5449986da&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-lib",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-lib@0.65-515.el10_2?arch=aarch64&checksum=sha256:2606d65e57f7ef5734743a12d7bfea93e92200f8414546c4d04471a5449986da&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "0:0.65-515.el10_2"
     },
     {
       "bom-ref": "pkg:rpm/redhat/perl-lib@0.65-515.el10_2?arch=x86_64&checksum=sha256:a3dcc8855937b785005809885120d0650ab1006582ac62d0ede7dc0032e74353&epoch=0&repository_id=ubi-10-appstream-rpms",
@@ -2646,6 +3605,19 @@
       "version": "3.15-512.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/perl-libs@5.40.2-515.el10_2?arch=aarch64&checksum=sha256:9a3efea15a72e4e22bf7c738719d7dd4e90516e0ff004a736c41f0fb055ed236&epoch=4&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-libs",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-libs@5.40.2-515.el10_2?arch=aarch64&checksum=sha256:9a3efea15a72e4e22bf7c738719d7dd4e90516e0ff004a736c41f0fb055ed236&epoch=4&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "4:5.40.2-515.el10_2"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/perl-libs@5.40.2-515.el10_2?arch=x86_64&checksum=sha256:5e1303edcc1c5fdbeed8a1264af4cebee983acb3b6a3735245e151496b3366fd&epoch=4&repository_id=ubi-10-appstream-rpms",
       "name": "perl-libs",
       "properties": [
@@ -2670,6 +3642,19 @@
       "purl": "pkg:rpm/redhat/perl-locale@1.12-515.el10_2?arch=noarch&checksum=sha256:a0a9d2e42da26f086046f0f708cc37819f2ab9d7c59dffaa014786d7cd0e8823&epoch=0&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "0:1.12-515.el10_2"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/perl-mro@1.29-515.el10_2?arch=aarch64&checksum=sha256:31d56ff25045cb41ec29542fab1d7b8aa86d1d41dcab7cbac365f7ad3ff36021&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "name": "perl-mro",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/perl-mro@1.29-515.el10_2?arch=aarch64&checksum=sha256:31d56ff25045cb41ec29542fab1d7b8aa86d1d41dcab7cbac365f7ad3ff36021&epoch=0&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "0:1.29-515.el10_2"
     },
     {
       "bom-ref": "pkg:rpm/redhat/perl-mro@1.29-515.el10_2?arch=x86_64&checksum=sha256:ec9938a15934801a5947a9022a65d73988cae13c77e4dfe926762f4e7aceb063&epoch=0&repository_id=ubi-10-appstream-rpms",
@@ -2763,6 +3748,19 @@
       "version": "2.1.0-3.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/pkgconf-pkg-config@2.1.0-3.el10?arch=aarch64&checksum=sha256:e3fdfa8044e29a44285760db8e765c0d726468bdcb11c9097f3f07a5e14c7749&repository_id=ubi-10-baseos-rpms",
+      "name": "pkgconf-pkg-config",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/pkgconf-pkg-config@2.1.0-3.el10?arch=aarch64&checksum=sha256:e3fdfa8044e29a44285760db8e765c0d726468bdcb11c9097f3f07a5e14c7749&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.1.0-3.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/pkgconf-pkg-config@2.1.0-3.el10?arch=x86_64&checksum=sha256:b90a31630640ca9a05ba842032ccbe7ae786318bb808ffb49f252acdb1419235&repository_id=ubi-10-baseos-rpms",
       "name": "pkgconf-pkg-config",
       "properties": [
@@ -2772,6 +3770,19 @@
         }
       ],
       "purl": "pkg:rpm/redhat/pkgconf-pkg-config@2.1.0-3.el10?arch=x86_64&checksum=sha256:b90a31630640ca9a05ba842032ccbe7ae786318bb808ffb49f252acdb1419235&repository_id=ubi-10-baseos-rpms",
+      "type": "library",
+      "version": "2.1.0-3.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/pkgconf@2.1.0-3.el10?arch=aarch64&checksum=sha256:0ead3befa3f846feaccf78813a7cd0858e81b0de8b658ea7a6aef69ec40bc337&repository_id=ubi-10-baseos-rpms",
+      "name": "pkgconf",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/pkgconf@2.1.0-3.el10?arch=aarch64&checksum=sha256:0ead3befa3f846feaccf78813a7cd0858e81b0de8b658ea7a6aef69ec40bc337&repository_id=ubi-10-baseos-rpms",
       "type": "library",
       "version": "2.1.0-3.el10"
     },
@@ -2789,6 +3800,19 @@
       "version": "2.1.0-3.el10"
     },
     {
+      "bom-ref": "pkg:rpm/redhat/subversion-libs@1.14.5-3.el10?arch=aarch64&checksum=sha256:728ff6f51b7fd4bff1695755fa429f3b61b192c5a1cabd3a106190e89c0059e0&repository_id=ubi-10-appstream-rpms",
+      "name": "subversion-libs",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/subversion-libs@1.14.5-3.el10?arch=aarch64&checksum=sha256:728ff6f51b7fd4bff1695755fa429f3b61b192c5a1cabd3a106190e89c0059e0&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.14.5-3.el10"
+    },
+    {
       "bom-ref": "pkg:rpm/redhat/subversion-libs@1.14.5-3.el10?arch=x86_64&checksum=sha256:e7d1379a03bb05fd6db7a06cc72562c82e387e60fe8568b7748d191f8abc8b69&repository_id=ubi-10-appstream-rpms",
       "name": "subversion-libs",
       "properties": [
@@ -2798,6 +3822,19 @@
         }
       ],
       "purl": "pkg:rpm/redhat/subversion-libs@1.14.5-3.el10?arch=x86_64&checksum=sha256:e7d1379a03bb05fd6db7a06cc72562c82e387e60fe8568b7748d191f8abc8b69&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "1.14.5-3.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/subversion@1.14.5-3.el10?arch=aarch64&checksum=sha256:497f14a442063e8b6e503ab006c5fdddfcf365aeac8df637df548f2ae9315bee&repository_id=ubi-10-appstream-rpms",
+      "name": "subversion",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/subversion@1.14.5-3.el10?arch=aarch64&checksum=sha256:497f14a442063e8b6e503ab006c5fdddfcf365aeac8df637df548f2ae9315bee&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "1.14.5-3.el10"
     },
@@ -2813,6 +3850,19 @@
       "purl": "pkg:rpm/redhat/subversion@1.14.5-3.el10?arch=x86_64&checksum=sha256:255c26aec3a47b57e66dbfff334fe9af48439efcc782132c5e5b3239c78699a1&repository_id=ubi-10-appstream-rpms",
       "type": "library",
       "version": "1.14.5-3.el10"
+    },
+    {
+      "bom-ref": "pkg:rpm/redhat/utf8proc@2.7.0-9.el10?arch=aarch64&checksum=sha256:b1ecae2b4b270f277537e101146cd4e4c5cb6a9576c7823ffb5b5d8ca3045edf&repository_id=ubi-10-appstream-rpms",
+      "name": "utf8proc",
+      "properties": [
+        {
+          "name": "hermeto:found_by",
+          "value": "hermeto"
+        }
+      ],
+      "purl": "pkg:rpm/redhat/utf8proc@2.7.0-9.el10?arch=aarch64&checksum=sha256:b1ecae2b4b270f277537e101146cd4e4c5cb6a9576c7823ffb5b5d8ca3045edf&repository_id=ubi-10-appstream-rpms",
+      "type": "library",
+      "version": "2.7.0-9.el10"
     },
     {
       "bom-ref": "pkg:rpm/redhat/utf8proc@2.7.0-9.el10?arch=x86_64&checksum=sha256:5c04230a07c93e0470781b7a803722828804e414ba447a16d7320282619f866d&repository_id=ubi-10-appstream-rpms",

@@ -8,3 +8,7 @@ contentOrigin:
 packages:
   - golang
   - npm
+
+arches:
+  - aarch64
+  - x86_64

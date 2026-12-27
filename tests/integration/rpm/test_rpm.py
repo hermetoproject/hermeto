@@ -213,6 +213,10 @@ def test_repo_files(
             ["vim", "--version"],
             ["Vi IMproved 7.4"],
             id="rpm_repo_metadata_compression_type",
+            marks=pytest.mark.skipif(
+                utils.HOST_RPM_ARCH != "x86_64",
+                reason="The scenario only locks x86_64 RPMs, UBI 7 is not available for aarch64",
+            ),
         ),
         # Test case that checks fetching RPM files, generating repos and repofiles, building an
         # image that requires the RPM files to be installed and running the image to check if the
