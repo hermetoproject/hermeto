@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import os
-import tarfile
 from pathlib import Path
 
 import git
@@ -34,21 +33,6 @@ def _create_git_repo(path: Path, files: dict[StrPath, FileContents] | None = Non
         repo.index.commit("Initial commit")
 
     return repo
-
-
-@pytest.fixture
-def data_dir() -> Path:
-    """Return Path object for the directory that stores unit test data."""
-    return Path(__file__).parent / "data"
-
-
-@pytest.fixture
-def golang_repo_path(data_dir: Path, tmp_path: Path) -> Path:
-    """Return extracted Golang git repository inside a temporary directory."""
-    with tarfile.open(data_dir / "archives" / "golang_git_repo.tar.gz") as tar:
-        tar.extractall(tmp_path, filter="fully_trusted")
-
-    return tmp_path / "golang_git_repo"
 
 
 @pytest.fixture
