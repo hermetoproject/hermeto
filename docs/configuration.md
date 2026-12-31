@@ -96,8 +96,8 @@ Applies to all package managers.
 
 ### Proxy settings
 
-Applies to `bundler`, `cargo`, `gomod`, `npm`, `pnpm`, `uv` and `yarn` when
-pulling dependencies through an artifact repository manager (e.g. Sonatype
+Applies to `bundler`, `cargo`, `gomod`, `npm`, `pip`, `pnpm`, `uv` and `yarn`
+when pulling dependencies through an artifact repository manager (e.g. Sonatype
 Nexus or JFrog Artifactory). The primary use of `proxy_login` and
 `proxy_password` is to authenticate with such a registry. Set `proxy_url` to
 its base URL. Do not embed credentials in the URL.
@@ -131,6 +131,11 @@ Go supports the [proxy settings](#proxy-settings) above. The default
 | Key | Default | Description |
 | --- | --- | --- |
 | `ignore_dependencies_crates` | `false` | Legacy option for Rust-based pip dependencies; do not rely on it |
+
+Supports the [proxy settings](#proxy-settings) above. Only packages from the
+standard PyPI index (`https://pypi.org/simple/`) are proxied. Packages from
+custom indices are fetched directly from those indices, without the proxy
+credentials. VCS and direct URL dependencies are unaffected.
 
 ### `yarn`
 
