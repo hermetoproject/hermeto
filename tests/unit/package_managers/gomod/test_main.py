@@ -45,6 +45,7 @@ from hermeto.core.package_managers.gomod.main import (
     _get_repository_name,
     _parse_go_sum,
     _parse_vendor,
+    _prepare_run_params,
     _process_modules_json_stream,
     _resolve_gomod,
     _validate_local_replacements,
@@ -123,7 +124,7 @@ def test_resolve_gomod_suspicious_symlinks(symlinked_file: str, gomod_request: R
     app_dir = gomod_request.source_dir
 
     with pytest.raises(PathOutsideRoot):
-        _resolve_gomod(app_dir, gomod_request, tmp_path, version_resolver, Go(), go_work)
+        _resolve_gomod(app_dir, False, tmp_path, version_resolver, Go(), go_work)
 
 
 @pytest.mark.parametrize(
@@ -1086,3 +1087,9 @@ def test_disable_telemetry(
     else:
         assert mock_run_cmd.call_count == 2
         mock_run_cmd.assert_called_with(cmd, params)
+
+
+@pytest.mark.parametrize("disable", [True, False])
+def test_project_cgo_override(tmp_path: Path, disable: bool) -> None:
+    params = _prepare_run_params(disable, False, tmp_path, RootedPath(tmp_path), tmp_path)
+    assert params["env"].get("CGO_ENABLED") == ("0" if disable else None)

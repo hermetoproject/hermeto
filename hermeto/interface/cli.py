@@ -4,11 +4,13 @@ import enum
 import functools
 import json
 import logging
+import os
 import shutil
 import sys
 from collections.abc import Callable
+from contextlib import nullcontext
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import pydantic
 import typer
@@ -31,17 +33,19 @@ from hermeto.core.extras.config_show import (
     get_effective_config,
 )
 from hermeto.core.extras.envfile import EnvFormat, generate_envfile
-from hermeto.core.models.input import Flag, PackageInput, Request, parse_user_input
+from hermeto.core.models.input import BackendOptions, Flag, PackageInput, Request, parse_user_input
 from hermeto.core.models.output import BuildConfig
 from hermeto.core.models.sbom import Sbom, SPDXSbom, spdx_now
 from hermeto.core.resolver import (
     get_experimental_backends,
     get_supported_backends,
     inject_files_post,
+    inject_files_pre,
     resolve_packages,
+    validate_workspace_selection,
 )
 from hermeto.core.rooted_path import RootedPath
-from hermeto.interface.logging import LogLevel, setup_logging
+from hermeto.interface.logging import LogLevel, setup_logging, summary_logging
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
 log = logging.getLogger(__name__)
@@ -57,8 +61,8 @@ FETCH_DEPS_HELP = f"""\
     {APP_NAME} fetch-deps gomod
 
     \b
-    # pip package in the root of the source directory
-    {APP_NAME} fetch-deps --source ./my-repo pip
+    # pip project with a custom requirements file
+    {APP_NAME} fetch-deps pip --path service --requirements-file prod.txt
 
     \b
     # gomod package in a subpath of the source directory (./my-repo/subpath)
@@ -189,6 +193,12 @@ def main(  # noqa: D103 -- docstring becomes part of --help message
         resolve_path=True,
         readable=True,
     ),
+    log_summary: bool | None = typer.Option(
+        None,
+        "--log-summary/--no-log-summary",
+        help="Summarize fetch progress. Enabled by default on terminals unless logging at DEBUG.",
+        show_default=False,
+    ),
     log_level: LogLevel = typer.Option(
         LogLevel.INFO.value,
         "--log-level",
@@ -207,6 +217,10 @@ def main(  # noqa: D103 -- docstring becomes part of --help message
     ),
 ) -> None:
     setup_logging(log_level, color=color)
+    ctx.ensure_object(dict)
+    if log_summary is None:
+        log_summary = sys.stderr.isatty() and log_level != LogLevel.DEBUG
+    ctx.obj["log_summary"] = log_summary
     # Pass the CLI config path to subcommands via ctx.obj so they can forward
     # it to get_source_data() without relying on module-level global state.
     ctx.ensure_object(dict)
@@ -261,6 +275,7 @@ def _looks_like_input_file(value: str) -> bool:
 class _Input(pydantic.BaseModel, extra="forbid"):
     packages: list[PackageInput]
     flags: list[Flag] = list()
+    backend_options: BackendOptions = BackendOptions()
 
 
 @app.command()
@@ -352,70 +367,139 @@ def _merge_raw_sources(
     return result
 
 
-@app.command(help=FETCH_DEPS_HELP)
-@handle_errors
-def fetch_deps(  # noqa: D103 -- docstring becomes part of --help message
-    ctx: typer.Context,  # noqa: ARG001
-    raw_input: str = typer.Argument(
-        ...,
-        help="Specify JSON input or path to JSON input file to process. See usage examples.",
-        metavar="PKG",
-        callback=_if_json_then_validate,
+# Values supplied by repeating a project option on the command line.
+ProjectOptionValues = list[str]
+
+FETCH_RAW_INPUT = typer.Argument(
+    ...,
+    help="Specify a backend name, inline JSON, or a path to a JSON request file.",
+    metavar="PKG",
+    callback=_if_json_then_validate,
+)
+FETCH_SOURCE = typer.Option(
+    DEFAULT_SOURCE,
+    exists=True,
+    file_okay=False,
+    resolve_path=True,
+    help="Process the git repository at this path.",
+)
+FETCH_OUTPUT = typer.Option(
+    DEFAULT_OUTPUT,
+    file_okay=False,
+    resolve_path=True,
+    help="Write output files to this directory.",
+)
+FETCH_DEV_PACKAGE_MANAGERS = typer.Option(
+    False,
+    "--dev-package-managers",
+    help="DEPRECATED (no longer has any effect when set). Use x-<pkg> syntax for experimental package managers instead.",
+)
+FETCH_CGO_DISABLE = typer.Option(
+    False, "--cgo-disable", help="Set CGO_ENABLED=0 while processing gomod packages."
+)
+FETCH_FORCE_GOMOD_TIDY = typer.Option(
+    False,
+    "--force-gomod-tidy",
+    help=(
+        "DEPRECATED (no longer has any effect when set). "
+        "Run 'go mod tidy' after downloading go dependencies."
     ),
-    source: Path = typer.Option(
-        DEFAULT_SOURCE,
-        exists=True,
-        file_okay=False,
-        resolve_path=True,
-        help="Process the git repository at this path.",
+)
+FETCH_GOMOD_VENDOR = typer.Option(
+    False,
+    "--gomod-vendor",
+    help=(
+        "DEPRECATED (no longer has any effect when set). "
+        "Fetch go deps via 'go mod vendor' rather than 'go mod download'. If you "
+        "have a vendor/ dir, one of --gomod-vendor/--gomod-vendor-check is required."
     ),
-    output: Path = typer.Option(
-        DEFAULT_OUTPUT,
-        file_okay=False,
-        resolve_path=True,
-        help="Write output files to this directory.",
+)
+FETCH_GOMOD_VENDOR_CHECK = typer.Option(
+    False,
+    "--gomod-vendor-check",
+    help=(
+        "DEPRECATED (no longer has any effect when set). "
+        "Same as gomod-vendor, but will not make unexpected changes if you "
+        "already have a vendor/ directory (will fail if changes would be made)."
     ),
-    dev_package_managers: bool = typer.Option(
-        False,
-        "--dev-package-managers",
-        help="DEPRECATED (no longer has any effect when set). Use x-<pkg> syntax for experimental package managers instead.",
+)
+PROJECT_HELP = (
+    " Bare backend only. Options apply to all paths in any order. Use JSON for different settings."
+)
+PathsOption = Annotated[
+    ProjectOptionValues | None,
+    typer.Option(
+        "--path",
+        help="Select a project path (default .). Repeat for multiple projects." + PROJECT_HELP,
     ),
-    cgo_disable: bool = typer.Option(
-        False, "--cgo-disable", help="Set CGO_ENABLED=0 while processing gomod packages."
+]
+RequirementsFilesOption = Annotated[
+    ProjectOptionValues | None,
+    typer.Option(
+        "--requirements-file",
+        rich_help_panel="pip",
+        help="Select a requirements file. Repeat for multiple files." + PROJECT_HELP,
     ),
-    force_gomod_tidy: bool = typer.Option(
-        False,
-        "--force-gomod-tidy",
-        help=(
-            "DEPRECATED (no longer has any effect when set). "
-            "Run 'go mod tidy' after downloading go dependencies."
-        ),
+]
+RequirementsBuildFilesOption = Annotated[
+    ProjectOptionValues | None,
+    typer.Option(
+        "--requirements-build-file",
+        rich_help_panel="pip",
+        help="Select a build requirements file. Repeat for multiple files." + PROJECT_HELP,
     ),
-    gomod_vendor: bool = typer.Option(
-        False,
-        "--gomod-vendor",
-        help=(
-            "DEPRECATED (no longer has any effect when set). "
-            "Fetch go deps via 'go mod vendor' rather than 'go mod download'. If you "
-            "have a vendor/ dir, one of --gomod-vendor/--gomod-vendor-check is required."
-        ),
+]
+WorkspacesOption = Annotated[
+    ProjectOptionValues | None,
+    typer.Option(
+        "--workspace",
+        rich_help_panel="npm and Yarn v4",
+        help="Select a workspace. Repeat for multiple workspaces." + PROJECT_HELP,
     ),
-    gomod_vendor_check: bool = typer.Option(
-        False,
-        "--gomod-vendor-check",
-        help=(
-            "DEPRECATED (no longer has any effect when set). "
-            "Same as gomod-vendor, but will not make unexpected changes if you "
-            "already have a vendor/ directory (will fail if changes would be made)."
-        ),
-    ),
+]
+FETCH_LOCKFILE = typer.Option(
+    None,
+    "--lockfile",
+    rich_help_panel="generic",
+    help="Select a lockfile." + PROJECT_HELP,
+)
+
+
+def _fetch_deps(
+    ctx: typer.Context,
+    raw_input: str = FETCH_RAW_INPUT,
+    source: Path = FETCH_SOURCE,
+    output: Path = FETCH_OUTPUT,
+    dev_package_managers: bool = FETCH_DEV_PACKAGE_MANAGERS,
+    cgo_disable: bool = FETCH_CGO_DISABLE,
+    force_gomod_tidy: bool = FETCH_FORCE_GOMOD_TIDY,
+    gomod_vendor: bool = FETCH_GOMOD_VENDOR,
+    gomod_vendor_check: bool = FETCH_GOMOD_VENDOR_CHECK,
+    paths: PathsOption = None,
+    requirements_files: RequirementsFilesOption = None,
+    requirements_build_files: RequirementsBuildFilesOption = None,
+    workspaces: WorkspacesOption = None,
+    lockfile: str | None = FETCH_LOCKFILE,
     sbom_type: SBOMFormat = SBOM_TYPE_OPTION,
 ) -> None:
     """Fetch dependencies for supported package managers."""
 
     def normalize_input() -> dict[str, list[Any]]:
         """Format raw_input so it can be parsed by the _Input class."""
-        input_str = Path(raw_input).read_text() if _looks_like_input_file(raw_input) else raw_input
+        is_file = _looks_like_input_file(raw_input)
+        fields = {
+            key: value
+            for key, value in {
+                "requirements_files": requirements_files,
+                "requirements_build_files": requirements_build_files,
+                "workspaces": workspaces,
+                "lockfile": lockfile,
+            }.items()
+            if value is not None and value != []
+        }
+        if (paths or fields) and (is_file or _looks_like_json(raw_input)):
+            raise InvalidInput("Set project options inside the JSON or use a bare backend name.")
+        input_str = Path(raw_input).read_text() if is_file else raw_input
 
         if _looks_like_json(input_str):
             parsed_input = json.loads(input_str)
@@ -432,7 +516,9 @@ def fetch_deps(  # noqa: D103 -- docstring becomes part of --help message
                 return {"packages": parsed_input}
         else:
             # is a str
-            return {"packages": [{"type": input_str}]}
+            return {
+                "packages": [{"type": input_str, "path": path, **fields} for path in paths or ["."]]
+            }
 
     def combine_option_and_json_flags(json_flags: list[Flag]) -> list[str]:
         flag_names = [
@@ -456,40 +542,53 @@ def fetch_deps(  # noqa: D103 -- docstring becomes part of --help message
 
         return flags
 
-    input = parse_user_input(_Input.model_validate, normalize_input())
+    with summary_logging() if ctx.obj["log_summary"] else nullcontext():
+        input = parse_user_input(_Input.model_validate, normalize_input())
 
-    request = parse_user_input(
-        Request.model_validate,
-        {
-            "source_dir": source,
-            "output_dir": output,
-            "packages": input.packages,
-            "flags": combine_option_and_json_flags(input.flags),
-        },
-    )
+        request = parse_user_input(
+            Request.model_validate,
+            {
+                "source_dir": source,
+                "output_dir": output,
+                "packages": input.packages,
+                "backend_options": input.backend_options,
+                "flags": combine_option_and_json_flags(input.flags),
+            },
+        )
 
-    deps_dir = output / "deps"
-    if deps_dir.exists():
-        log.debug(f"Removing existing deps directory '{deps_dir}'")
-        shutil.rmtree(deps_dir, ignore_errors=True)
+        if workspaces:
+            validate_workspace_selection(request)
 
-    request_output = resolve_packages(request)
+        deps_dir = output / "deps"
+        if deps_dir.exists():
+            log.debug(f"Removing existing deps directory '{deps_dir}'")
+            shutil.rmtree(deps_dir, ignore_errors=True)
 
-    request.output_dir.mkdir(parents=True, exist_ok=True)
-    request.output_dir.join_within_root(".build-config.json").write_text(
-        request_output.build_config.model_dump_json(indent=2, exclude_none=True)
-    )
+        if ctx.obj["log_summary"]:
+            request_output = resolve_packages(request, summary=True)
+        else:
+            request_output = resolve_packages(request)
 
-    if sbom_type == SBOMFormat.cyclonedx:
-        sbom: Sbom | SPDXSbom = request_output.generate_sbom()
-    else:
-        sbom = request_output.generate_sbom().to_spdx(doc_namespace="NOASSERTION")
-    request.output_dir.join_within_root("bom.json").write_text(
-        # the Sbom model has camelCase aliases in some fields
-        sbom.model_dump_json(indent=2, by_alias=True, exclude_none=True)
-    )
+        request.output_dir.mkdir(parents=True, exist_ok=True)
+        request.output_dir.join_within_root(".build-config.json").write_text(
+            request_output.build_config.model_dump_json(indent=2, exclude_none=True)
+        )
 
-    log.info(r"All dependencies fetched successfully \o/")
+        if sbom_type == SBOMFormat.cyclonedx:
+            sbom: Sbom | SPDXSbom = request_output.generate_sbom()
+        else:
+            sbom = request_output.generate_sbom().to_spdx(doc_namespace="NOASSERTION")
+        request.output_dir.join_within_root("bom.json").write_text(
+            # the Sbom model has camelCase aliases in some fields
+            sbom.model_dump_json(indent=2, by_alias=True, exclude_none=True)
+        )
+
+        if not ctx.obj["log_summary"]:
+            log.info(r"All dependencies fetched successfully \o/")
+
+
+# Only the CLI boundary translates failures to exit codes. prepare shares the operation.
+app.command("fetch-deps", help=FETCH_DEPS_HELP)(handle_errors(_fetch_deps))
 
 
 FROM_OUTPUT_DIR_ARG = typer.Argument(
@@ -520,6 +619,12 @@ def generate_env(
     ),
 ) -> None:
     """Generate the environment variables needed to use the fetched dependencies."""
+    _generate_env(from_output_dir, for_output_dir, output, fmt)
+
+
+def _generate_env(
+    from_output_dir: Path, for_output_dir: Path | None, output: Path | None, fmt: EnvFormat | None
+) -> None:
     fmt = fmt or (EnvFormat.based_on_suffix(output) if output else EnvFormat.json)
     for_output_dir = for_output_dir or from_output_dir
     fetch_deps_output = _get_build_config(from_output_dir)
@@ -536,12 +641,30 @@ def generate_env(
 @app.command()
 @handle_errors
 def inject_files(
+    backend_options: Path | None = typer.Option(
+        None, "--backend-options", help="JSON file with RPM repository overrides."
+    ),
     from_output_dir: Path = FROM_OUTPUT_DIR_ARG,
     for_output_dir: Path | None = FOR_OUTPUT_DIR_OPTION,
 ) -> None:
     """Inject the project files needed to use the fetched dependencies."""
+    _inject_files(from_output_dir, for_output_dir, backend_options)
+
+
+def _inject_files(
+    from_output_dir: Path, for_output_dir: Path | None, backend_options: Path | None
+) -> None:
     for_output_dir = for_output_dir or from_output_dir
     fetch_deps_output = _get_build_config(from_output_dir)
+
+    if backend_options is not None:
+        try:
+            overrides = parse_user_input(
+                BackendOptions.model_validate_json, backend_options.read_bytes()
+            )
+        except OSError as exc:
+            raise InvalidInput(f"Cannot read backend options: {exc}") from exc
+        inject_files_pre(from_output_dir, overrides, fetch_deps_output)
 
     for project_file in fetch_deps_output.project_files:
         if project_file.abspath.exists():
@@ -558,6 +681,91 @@ def inject_files(
         for_output_dir=for_output_dir,
         options=fetch_deps_output.options,
     )
+
+
+def _validate_env_destination(destination: Path, output: Path) -> None:
+    """Reject unusable environment paths before fetch clears the dependency cache."""
+    resolved = destination.resolve()
+    if resolved in (output / "bom.json", output / ".build-config.json") or resolved.is_relative_to(
+        output / "deps"
+    ):
+        raise InvalidInput(
+            "Choose an --env-file outside deps that does not replace the SBOM or build configuration."
+        )
+    if output.is_relative_to(resolved) or (destination.exists() and not destination.is_file()):
+        raise InvalidInput(f"Choose a regular file for --env-file: {destination}")
+    parent = destination.absolute().parent
+    if not parent.exists() and (not output.is_relative_to(parent) or ".." in parent.parts):
+        raise InvalidInput(f"Create the environment file directory first: {parent}")
+    # Fetch creates the output directory and any missing ancestors.
+    while not parent.exists():
+        parent = parent.parent
+    target = resolved if resolved.exists() else parent
+    if not parent.is_dir() or not os.access(parent, os.X_OK) or not os.access(target, os.W_OK):
+        raise InvalidInput(f"Choose a writable --env-file destination: {destination}")
+
+
+@app.command()
+@handle_errors
+def prepare(
+    ctx: typer.Context,
+    raw_input: str = FETCH_RAW_INPUT,
+    source: Path = FETCH_SOURCE,
+    output: Path = FETCH_OUTPUT,
+    dev_package_managers: bool = FETCH_DEV_PACKAGE_MANAGERS,
+    cgo_disable: bool = FETCH_CGO_DISABLE,
+    force_gomod_tidy: bool = FETCH_FORCE_GOMOD_TIDY,
+    gomod_vendor: bool = FETCH_GOMOD_VENDOR,
+    gomod_vendor_check: bool = FETCH_GOMOD_VENDOR_CHECK,
+    paths: PathsOption = None,
+    requirements_files: RequirementsFilesOption = None,
+    requirements_build_files: RequirementsBuildFilesOption = None,
+    workspaces: WorkspacesOption = None,
+    lockfile: str | None = FETCH_LOCKFILE,
+    sbom_type: SBOMFormat = SBOM_TYPE_OPTION,
+    env_file: Path | None = typer.Option(
+        None, help="Write environment to this file (default OUTPUT/hermeto.env)."
+    ),
+    env_format: EnvFormat | None = typer.Option(
+        None, help="Environment format (default inferred from suffix)."
+    ),
+    for_output_dir: Path | None = FOR_OUTPUT_DIR_OPTION,
+    inject_files: bool = typer.Option(
+        False, "--inject-files", help="Inject project files before generating the environment."
+    ),
+) -> None:
+    """Fetch dependencies and write the build environment.
+
+    Use a backend name for a single backend, or JSON for mixed projects.
+
+    hermeto prepare gomod --path service --env-file build.env
+    """
+    destination = env_file or output / "hermeto.env"
+    _validate_env_destination(destination, output)
+    fmt = env_format or EnvFormat.based_on_suffix(destination)
+    _fetch_deps(
+        ctx=ctx,
+        raw_input=raw_input,
+        source=source,
+        output=output,
+        dev_package_managers=dev_package_managers,
+        cgo_disable=cgo_disable,
+        force_gomod_tidy=force_gomod_tidy,
+        gomod_vendor=gomod_vendor,
+        gomod_vendor_check=gomod_vendor_check,
+        paths=paths,
+        requirements_files=requirements_files,
+        requirements_build_files=requirements_build_files,
+        workspaces=workspaces,
+        lockfile=lockfile,
+        sbom_type=sbom_type,
+    )
+    if inject_files:
+        _inject_files(output, for_output_dir, None)
+    try:
+        _generate_env(output, for_output_dir, destination, fmt)
+    except OSError as exc:
+        raise InvalidInput(f"Cannot write environment file {destination}: {exc}") from exc
 
 
 def _prevalidate_sbom_files_args(sbom_files_to_merge: list[Path]) -> list[Path]:

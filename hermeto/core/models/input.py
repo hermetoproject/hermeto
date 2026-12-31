@@ -321,6 +321,7 @@ class GomodPackageInput(_PackageInputBase):
     """Accepted input for a gomod package."""
 
     type: Literal["gomod"]
+    cgo_disable: bool | None = None
 
 
 class MavenPackageInput(_PackageInputBase):
@@ -481,6 +482,22 @@ PackageInput = Annotated[
 ]
 
 
+# DNF sections keyed by repository ID or the global main section.
+DnfOptions = dict[str, dict[str, Any]]
+
+
+class RpmBackendOptions(pydantic.BaseModel, extra="forbid"):
+    """Repository settings shared across RPM projects."""
+
+    dnf: DnfOptions = {}
+
+
+class BackendOptions(pydantic.BaseModel, extra="forbid"):
+    """Options for combined backend outputs."""
+
+    rpm: RpmBackendOptions = RpmBackendOptions()
+
+
 class Request(pydantic.BaseModel):
     """Holds all data needed for the processing of a single request."""
 
@@ -488,12 +505,20 @@ class Request(pydantic.BaseModel):
     output_dir: RootedPath
     packages: list[PackageInput]
     flags: frozenset[Flag] = frozenset()
+    backend_options: BackendOptions = BackendOptions()
 
-    @pydantic.field_validator("packages")
-    @classmethod
-    def _unique_packages(cls, packages: list[PackageInput]) -> list[PackageInput]:
-        """De-duplicate the packages to be processed."""
-        return unique(packages, by=lambda pkg: (pkg.type, pkg.path))
+    @pydantic.model_validator(mode="after")
+    def _resolve_options(self) -> Self:
+        if "rpm" in self.backend_options.model_fields_set and not self.rpm_packages:
+            raise ValueError("Add an RPM project or remove backend_options.rpm")
+        # Resolve inheritance before comparing duplicates without mutating caller-owned inputs.
+        packages = []
+        for package in self.packages:
+            if isinstance(package, GomodPackageInput) and package.cgo_disable is None:
+                package = package.model_copy(update={"cgo_disable": "cgo-disable" in self.flags})
+            packages.append(package)
+        self.packages = unique(packages, by=lambda pkg: (pkg.type, pkg.path))
+        return self
 
     @pydantic.field_validator("packages")
     @classmethod

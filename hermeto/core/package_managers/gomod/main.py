@@ -476,7 +476,8 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
     gomod_download_dir.mkdir(exist_ok=True, parents=True)
 
     with GoCacheTemporaryDirectory(prefix=f"{APP_NAME}-") as tmp_dir:
-        for subpath in subpaths:
+        for project in request.gomod_packages:
+            subpath = str(project.path)
             log.info("Fetching the gomod dependencies at subpath %s", subpath)
             go_work: GoWork | None = None
 
@@ -495,7 +496,12 @@ def fetch_gomod_source(request: Request) -> RequestOutput:
 
             try:
                 resolve_result = _resolve_gomod(
-                    main_module_dir, request, Path(tmp_dir.name), version_resolver, go, go_work
+                    main_module_dir,
+                    bool(project.cgo_disable),
+                    Path(tmp_dir.name),
+                    version_resolver,
+                    go,
+                    go_work,
                 )
             except PackageManagerError:
                 log.error("Failed to fetch gomod dependencies")
@@ -738,7 +744,7 @@ def _determine_cache_path(should_vendor: bool, tmp_dir: Path) -> str:
 
 
 def _prepare_run_params(
-    request_flags: Iterable[str],
+    cgo_disable: bool,
     should_vendor: bool,
     tmp_dir: Path,
     app_dir: RootedPath,
@@ -776,7 +782,7 @@ def _prepare_run_params(
                 " support if you intend to use the .netrc from environment."
             )
 
-    if "cgo-disable" in request_flags:
+    if cgo_disable:
         go_vars["CGO_ENABLED"] = "0"
 
     env = _go_exec_env(**go_vars)
@@ -807,7 +813,7 @@ def _acquire_modules(
 
 def _resolve_gomod(
     app_dir: RootedPath,
-    request: Request,
+    cgo_disable: bool,
     tmp_dir: Path,
     version_resolver: "ModuleVersionResolver",
     go: Go,
@@ -818,7 +824,7 @@ def _resolve_gomod(
 
     :param go: Go instance/release to use for processing the request
     :param app_dir: the full path to the application source code
-    :param request: app request this is for
+    :param cgo_disable: disable CGO during prefetch
     :param tmp_dir: one temporary directory for all go modules
     :return: a dict containing the Go module itself ("module" key), the list of dictionaries
         representing the dependencies ("module_deps" key), the top package level dependency
@@ -831,7 +837,7 @@ def _resolve_gomod(
 
     with TemporaryDirectory() as temp_netrc_dir:
         run_params = _prepare_run_params(
-            request.flags, should_vendor, tmp_dir, app_dir, Path(temp_netrc_dir)
+            cgo_disable, should_vendor, tmp_dir, app_dir, Path(temp_netrc_dir)
         )
 
         # Explicitly disable toolchain telemetry for go >= 1.23

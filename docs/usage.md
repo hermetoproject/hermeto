@@ -2,6 +2,7 @@
 
 - [General process](#general-process)
   - [Pre-fetch dependencies](#pre-fetch-dependencies)
+  - [Prepare a build](#prepare-a-build)
   - [Generate environment variables](#generate-environment-variables)
   - [Inject project files](#inject-project-files)
   - [Merge SBOMs](#merge-sboms)
@@ -77,6 +78,36 @@ The main parameter (PKG) can handle different types of definitions
 - JSON file path: `/path/to/input-file.json`, where the file contains
   any supported JSON input
 
+With a bare backend name, repeat `--path` to select projects under `--source`.
+Each project gets the same options regardless of their order. For example,
+this reads each project's own `prod.txt` and skips the repository root.
+
+```shell
+hermeto fetch-deps pip --path api --path worker --requirements-file prod.txt
+```
+
+For pip, repeat `--requirements-file` or `--requirements-build-file` to select
+multiple files. Use `--workspace` to select one or more workspaces with npm
+or Yarn v4, and `--lockfile` to select a generic lockfile. With JSON or a
+request file, specify these fields inside the request instead.
+
+For Go, `--cgo-disable` and the JSON flag `cgo-disable` apply to all Go
+projects unless a project sets `cgo_disable` explicitly. A value of `false`
+leaves Go's default behavior in place during prefetch.
+
+```shell
+hermeto fetch-deps --cgo-disable '[{"type":"gomod","path":"api"},{"type":"gomod","path":"worker","cgo_disable":false}]'
+```
+
+When stderr is a terminal, `fetch-deps` and `prepare` show per-backend
+progress, warnings and errors during fetching. Redirected stderr and
+`--log-level DEBUG` default to detailed logs. Override either default with
+`hermeto --log-summary fetch-deps ...` or `hermeto --no-log-summary prepare ...`.
+Hermeto checks stderr, so a Konflux task or other CI job that allocates a
+terminal should use `--no-log-summary` to keep detailed logs.
+At WARNING or higher, the INFO progress messages are hidden.
+Summary progress omits timestamps and level labels. Warnings and errors retain both.
+
 See also `hermeto fetch-deps --help`.
 
 Using the JSON array object, multiple package managers can be used to resolve
@@ -95,6 +126,24 @@ and produce an inaccurate SBOM.*
 > [!WARNING]
 > Any file in the source repository may be a symlink, but it must not point
 > outside the source repository. Hermeto may refuse to process input that does.
+
+### Prepare a build
+
+`prepare` accepts the same inputs as `fetch-deps` and writes an environment
+file after fetching. The default is `hermeto.env` inside the output directory.
+
+```shell
+hermeto prepare --source ./repo --for-output-dir /tmp/hermeto-output \
+  --env-file ./build.env gomod --path api
+```
+
+Use `--env-format env` or `--env-format json` to override suffix inference.
+Create the parent directory first unless fetching will create it.
+Keep the file outside the output's `deps/` directory and separate from
+`bom.json` and `.build-config.json`. Add `--inject-files` to modify project
+files before generating the environment. Both stages use `--for-output-dir`.
+A failed stage stops the command. Earlier output and old environment files
+may remain, so check the exit code before using the file.
 
 ### Generate environment variables
 
@@ -138,6 +187,30 @@ hermeto inject-files ./hermeto-output --for-output-dir /tmp/hermeto-output
 
 The `--for-output-dir` option has the same meaning as the one used when
 generating environment variables.
+
+For RPM, set `backend_options.rpm.dnf` in the fetch request to replace the
+project-level DNF settings for all repositories. An empty map clears them.
+Omitting the field keeps the last non-empty project map. Keep SSL settings
+on the individual projects.
+
+```json
+{
+  "packages": [{"type": "rpm"}],
+  "backend_options": {"rpm": {"dnf": {"baseos": {"enabled": "1"}}}}
+}
+```
+
+To change individual settings for one injection, run
+`hermeto inject-files ./hermeto-output --backend-options overrides.json`.
+For example, put the following in `overrides.json`.
+
+```json
+{"rpm": {"dnf": {"baseos": {"enabled": "0"}}}}
+```
+
+Other saved values and the generated local repository URL remain intact.
+Hermeto leaves the build configuration unchanged. Unknown repository IDs
+produce a warning at fetch time and an error in the override file.
 
 *⚠ Hermeto may overwrite existing files. Please make sure you have no
 un-committed changes (that you are not prepared to lose) when calling

@@ -2,7 +2,8 @@
 import enum
 import logging
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from typing import Any, TextIO
 
 from hermeto.core.constants import Mode
@@ -49,6 +50,9 @@ class ColoredFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         """Format the record, wrapping the level name in ANSI color codes if enabled."""
+        if record.name == "hermeto.progress" and record.levelno == logging.INFO:
+            message = record.getMessage()
+            return f"{LEVEL_COLORS[logging.INFO]}{message}{RESET}" if self._use_color else message
         if self._use_color:
             color = LEVEL_COLORS.get(record.levelno, "")
             record = logging.makeLogRecord(record.__dict__)
@@ -106,3 +110,29 @@ def setup_logging(
 
         if not logger.hasHandlers():
             logger.addHandler(handler)
+
+
+@contextmanager
+def summary_logging() -> Iterator[None]:
+    """Limit fetch detail without changing the configured severity threshold."""
+
+    namespace = logging.Filter("hermeto")
+
+    def show(record: logging.LogRecord) -> bool:
+        return (
+            not namespace.filter(record)
+            or record.name == "hermeto.progress"
+            or record.levelno >= logging.WARNING
+        )
+
+    logger = logging.getLogger("hermeto")
+    handlers = logger.handlers.copy()
+    if logger.propagate:
+        handlers.extend(logging.getLogger().handlers)
+    for handler in handlers:
+        handler.addFilter(show)
+    try:
+        yield
+    finally:
+        for handler in handlers:
+            handler.removeFilter(show)

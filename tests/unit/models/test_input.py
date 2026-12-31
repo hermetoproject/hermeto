@@ -38,12 +38,12 @@ class TestPackageInput:
         [
             pytest.param(
                 {"type": "gomod"},
-                {"type": "gomod", "path": Path(".")},
+                {"type": "gomod", "path": Path("."), "cgo_disable": None},
                 id="multiple_gomod_packages",
             ),
             pytest.param(
                 {"type": "gomod", "path": "./some/path"},
-                {"type": "gomod", "path": Path("some/path")},
+                {"type": "gomod", "path": Path("some/path"), "cgo_disable": None},
                 id="multiple_gomod_packages_with_relative_path",
             ),
             pytest.param(
@@ -433,8 +433,8 @@ class TestRequest:
             "source_dir": RootedPath(tmp_path),
             "output_dir": RootedPath(tmp_path),
             "packages": [
-                {"type": "gomod", "path": Path(".")},
-                {"type": "gomod", "path": Path("subpath")},
+                {"type": "gomod", "path": Path("."), "cgo_disable": False},
+                {"type": "gomod", "path": Path("subpath"), "cgo_disable": False},
                 {"type": "npm", "path": Path("."), "workspaces": None},
                 {"type": "npm", "path": Path("subpath"), "workspaces": None},
                 {
@@ -447,6 +447,7 @@ class TestRequest:
                 },
             ],
             "flags": frozenset(),
+            "backend_options": {"rpm": {"dnf": {}}},
         }
         assert isinstance(request.source_dir, RootedPath)
         assert isinstance(request.output_dir, RootedPath)
@@ -454,7 +455,7 @@ class TestRequest:
     def test_packages_properties(self, tmp_path: Path) -> None:
         packages = [{"type": "gomod"}, {"type": "npm"}, {"type": "pip"}, {"type": "rpm"}]
         request = Request(source_dir=tmp_path, output_dir=tmp_path, packages=packages)
-        assert request.gomod_packages == [GomodPackageInput(type="gomod")]
+        assert request.gomod_packages == [GomodPackageInput(type="gomod", cgo_disable=False)]
         assert request.npm_packages == [NpmPackageInput(type="npm")]
         assert request.pip_packages == [PipPackageInput(type="pip")]
         assert request.rpm_packages == [RpmPackageInput(type="rpm")]
@@ -641,3 +642,13 @@ class TestLegacyAllowBinary:
         assert package.binary.packages == "numpy,pandas"  # Our value, not :all:
         assert package.allow_binary is False
         assert "Both" in caplog.text and "precedence" in caplog.text
+
+
+def test_conflicting_cgo_inheritance(tmp_path: Path) -> None:
+    with pytest.raises(pydantic.ValidationError):
+        Request(
+            source_dir=tmp_path,
+            output_dir=tmp_path,
+            flags={"cgo-disable"},
+            packages=[{"type": "gomod"}, {"type": "gomod", "cgo_disable": False}],
+        )

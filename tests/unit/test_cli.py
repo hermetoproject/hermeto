@@ -7,6 +7,7 @@ import os
 import re
 import tempfile
 from collections.abc import Callable, Iterator
+from configparser import ConfigParser
 from contextlib import chdir, contextmanager
 from pathlib import Path
 from textwrap import dedent
@@ -20,17 +21,21 @@ import yaml
 import hermeto.core.config as config_file
 from hermeto import APP_NAME
 from hermeto.core.constants import Mode
-from hermeto.core.errors import ExitError
-from hermeto.core.models.input import Request
+from hermeto.core.errors import ExitError, InvalidInput
+from hermeto.core.models.input import DnfOptions, Request
 from hermeto.core.models.output import (
     BuildConfig,
     Component,
     EnvironmentVariable,
+    ProjectFile,
     RequestOutput,
     Sbom,
 )
 from hermeto.core.models.sbom import SPDXSbom
 from hermeto.interface.cli import DEFAULT_OUTPUT, DEFAULT_SOURCE, app
+
+# Argument tokens passed to the Hermeto CLI runner.
+CliArgs = list[str]
 
 runner = typer.testing.CliRunner()
 
@@ -1300,3 +1305,365 @@ class TestMergeSboms:
                 ["merge-sboms", "-o", fp.name, *extra_args, *sbom_files_to_merge],
             )
             assert Path(fp.name).lstat().st_size > 0, "SBOM failed to be written to output file!"
+
+
+def test_project_options(tmp_cwd: Path) -> None:
+    for name in ("api", "worker"):
+        (tmp_cwd / name).mkdir()
+    with mock_fetch_deps() as fetch:
+        invoke_expecting_success(
+            app,
+            [
+                "fetch-deps",
+                "--path",
+                "api",
+                "pip",
+                "--requirements-file",
+                "a.txt",
+                "--path",
+                "worker",
+                "--requirements-file",
+                "b.txt",
+            ],
+        )
+    fetch.assert_called_once()
+    projects = fetch.call_args.args[0].pip_packages
+    assert [p.path for p in projects] == [Path("api"), Path("worker")]
+    for project in projects:
+        assert project.requirements_files == [Path("a.txt"), Path("b.txt")]
+        assert project.requirements_build_files is None
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["fetch-deps", "pip", "--workspace", "web"],
+        ["fetch-deps", '{"type":"gomod"}', "--path", "."],
+        ["fetch-deps", "request", "--path", "."],
+        ["fetch-deps", '{"packages":[{"type":"pip"}],"backend_options":{"rpm":{}}}'],
+        ["fetch-deps", '{"packages":[{"type":"rpm"}],"backend_options":{"rpm":{"dnf":null}}}'],
+        ["prepare", "pip", "--env-file", "missing/build.env"],
+        ["prepare", "pip", "--env-file", "missing/../build.env"],
+        ["prepare", "pip", "--output", "new.env", "--env-file", "new.env"],
+        ["prepare", "pip", "--env-file", "request/build.env"],
+        ["prepare", "pip", "--env-file", ".", "--env-format", "env"],
+        ["prepare", "pip", "--env-file", "hermeto-output/bom.json"],
+        ["prepare", "pip", "--env-file", "hermeto-output/.build-config.json"],
+        ["prepare", "pip", "--env-file", "hermeto-output/deps/test.env"],
+    ],
+)
+def test_invalid_options_preserve_output(tmp_cwd: Path, args: CliArgs) -> None:
+    (tmp_cwd / "request").write_text('{"type":"pip"}')
+    marker = tmp_cwd / DEFAULT_OUTPUT / "deps" / "keep"
+    marker.parent.mkdir(parents=True)
+    marker.touch()
+    with mock_fetch_deps() as fetch:
+        invoke_expecting_invalid_usage(app, args, ExitError.ERR_INVALID_INPUT)
+    fetch.assert_not_called()
+    assert marker.exists()
+
+
+@pytest.mark.parametrize("as_file", [True, False])
+def test_scoped_options(tmp_cwd: Path, as_file: bool) -> None:
+    (tmp_cwd / "worker").mkdir()
+    raw = json.dumps(
+        {
+            "packages": [
+                {"type": "gomod"},
+                {"type": "gomod", "cgo_disable": True},
+                {"type": "gomod", "path": "worker", "cgo_disable": False},
+                {"type": "rpm"},
+            ],
+            "backend_options": {"rpm": {"dnf": {}}},
+        }
+    )
+    if as_file:
+        (tmp_cwd / "request").write_text(raw)
+        raw = "request"
+    with mock_fetch_deps() as fetch:
+        invoke_expecting_success(app, ["fetch-deps", raw, "--cgo-disable"])
+    request = fetch.call_args.args[0]
+    assert [p.cgo_disable for p in request.gomod_packages] == [True, False]
+    assert request.backend_options.model_dump(exclude_unset=True) == {"rpm": {"dnf": {}}}
+
+
+def test_prepare_injection(tmp_cwd: Path) -> None:
+    target = tmp_cwd / "mount"
+    with mock_fetch_deps(), mock.patch("hermeto.interface.cli.inject_files_post") as inject:
+        invoke_expecting_success(app, ["prepare", "gomod"])
+        inject.assert_not_called()
+        assert (tmp_cwd / DEFAULT_OUTPUT / "hermeto.env").is_file()
+        invoke_expecting_success(
+            app,
+            [
+                "prepare",
+                "gomod",
+                "--inject-files",
+                "--for-output-dir",
+                str(target),
+                "--env-file",
+                "environment",
+                "--env-format",
+                "json",
+            ],
+        )
+        inject.assert_called_once_with(
+            from_output_dir=tmp_cwd / DEFAULT_OUTPUT, for_output_dir=target, options=None
+        )
+        assert json.loads((tmp_cwd / "environment").read_text()) == []
+
+
+def test_prepare_stops_on_injection_error(tmp_cwd: Path) -> None:
+    env = tmp_cwd / "old.env"
+    env.write_text("old")
+    with (
+        mock_fetch_deps(),
+        mock.patch("hermeto.interface.cli.inject_files_post", side_effect=InvalidInput("failed")),
+    ):
+        invoke_expecting_invalid_usage(
+            app,
+            ["prepare", "gomod", "--inject-files", "--env-file", str(env)],
+            ExitError.ERR_INVALID_INPUT,
+        )
+    assert env.read_text() == "old"
+
+
+def test_injection_overrides(tmp_cwd: Path) -> None:
+    (tmp_cwd / "deps/rpm/x86_64/baseos").mkdir(parents=True)
+    config = tmp_cwd / ".build-config.json"
+    saved = {"rpm": {"dnf": {"baseos": {"enabled": "1", "gpgcheck": "1"}}}}
+    original = BuildConfig(
+        environment_variables=[], project_files=[], options=saved
+    ).model_dump_json()
+    config.write_text(original)
+    overrides = tmp_cwd / "options"
+    args = ["inject-files", ".", "--backend-options", str(overrides)]
+    with mock.patch("hermeto.interface.cli.inject_files_post") as inject:
+        overrides.write_text('{"rpm":{"dnf":{"unknown":{}}}}')
+        invoke_expecting_invalid_usage(app, args, ExitError.ERR_INVALID_INPUT)
+        inject.assert_not_called()
+        overrides.write_text('{"rpm":{"dnf":{"baseos":{"enabled":"0"}}}}')
+        invoke_expecting_success(app, args)
+        assert inject.call_args.kwargs["options"]["rpm"]["dnf"]["baseos"] == {
+            "enabled": "0",
+            "gpgcheck": "1",
+        }
+    assert config.read_text() == original
+
+
+@pytest.mark.parametrize("explicit", [None, {}, {"baseos": {"enabled": "0"}}])
+def test_rpm_request_options(tmp_cwd: Path, explicit: DnfOptions | None) -> None:
+    source = tmp_cwd / "src"
+    source.mkdir()
+    (source / "rpms.lock.yaml").write_text(
+        "lockfileVersion: 1\nlockfileVendor: redhat\narches: []\n"
+    )
+    legacy = {"baseos": {"gpgcheck": "1"}}
+    data = {
+        "packages": [{"type": "rpm", "options": {"dnf": legacy}}],
+        "backend_options": {"rpm": {} if explicit is None else {"dnf": explicit}},
+    }
+    invoke_expecting_success(app, ["fetch-deps", "--source", "src", json.dumps(data)])
+    config = json.loads((tmp_cwd / DEFAULT_OUTPUT / ".build-config.json").read_text())
+    assert config["options"]["rpm"]["dnf"] == (legacy if explicit is None else explicit)
+
+
+@pytest.mark.parametrize("level,progress", [("DEBUG", True), ("INFO", True), ("WARNING", False)])
+def test_summary_output(tmp_cwd: Path, level: str, progress: bool) -> None:
+    source = tmp_cwd / "src"
+    source.mkdir()
+    (source / "custom").write_text('metadata: {version: "1.0"}\nartifacts: []\n')
+    logger = logging.getLogger("hermeto")
+    with mock.patch.object(logger, "handlers", []), mock.patch.object(logger, "propagate", False):
+        result = invoke_expecting_success(
+            app,
+            [
+                "--log-summary",
+                "--log-level",
+                level,
+                "prepare",
+                "--source",
+                "src",
+                "generic",
+                "--lockfile",
+                "custom",
+            ],
+        )
+        assert ("Fetching generic dependencies" in result.output) == progress
+        assert ("Fetched generic dependencies" in result.output) == progress
+        assert "Reading generic lockfile" not in result.output
+        assert not logger.handlers[0].filters
+
+
+def test_prepare_fetch_option_parity() -> None:
+    group = typer.main.get_command(app)
+    assert isinstance(group, typer.core.TyperGroup)
+    commands = group.commands
+    fetch = commands["fetch-deps"]
+    prepare = commands["prepare"]
+    shared = {p.name: p for p in prepare.params}
+    for param in fetch.params:
+        other = shared[param.name]
+        assert param.opts == other.opts
+        assert param.default == other.default
+        assert param.required == other.required
+        assert param.multiple == other.multiple
+
+
+def test_summary_cleanup_and_failure(tmp_cwd: Path) -> None:
+    (tmp_cwd / DEFAULT_OUTPUT / "deps").mkdir(parents=True)
+    logger = logging.getLogger("hermeto")
+    with mock.patch.object(logger, "handlers", []), mock.patch.object(logger, "propagate", False):
+        result = runner.invoke(
+            app, ["--log-level", "DEBUG", "--log-summary", "fetch-deps", "generic"]
+        )
+        assert result.exit_code != 0
+        assert "Removing existing deps directory" not in result.output
+        assert "Failed to fetch generic dependencies" in result.output
+        assert not logger.handlers[0].filters
+
+
+@pytest.mark.parametrize(
+    "terminal, args, summary",
+    [
+        (True, [], True),
+        (False, [], False),
+        (True, ["--no-log-summary"], False),
+        (True, ["--log-level", "DEBUG"], False),
+        (False, ["--log-summary"], True),
+    ],
+)
+def test_fetch_logging_default(tmp_cwd: Path, terminal: bool, args: CliArgs, summary: bool) -> None:
+    with mock.patch("hermeto.interface.cli.sys") as system, mock_fetch_deps() as fetch:
+        system.stderr.isatty.return_value = terminal
+        invoke_expecting_success(app, [*args, "fetch-deps", "gomod"])
+    assert fetch.call_args.kwargs.get("summary", False) is summary
+
+
+def test_mixed_backend_options(tmp_cwd: Path) -> None:
+    source = tmp_cwd / "src"
+    source.mkdir()
+    (source / "rpms.lock.yaml").write_text(
+        "lockfileVersion: 1\nlockfileVendor: redhat\narches: []\n"
+    )
+    options = {"rpm": {"dnf": {"baseos": {"enabled": "1"}}}}
+    data = {
+        "packages": [{"type": "gomod", "cgo_disable": False}, {"type": "rpm"}, {"type": "generic"}],
+        "flags": ["cgo-disable"],
+        "backend_options": options,
+    }
+    go = mock.Mock(
+        return_value=RequestOutput.from_obj_list(
+            [Component(name="api", purl="pkg:golang/api")],
+            environment_variables=[EnvironmentVariable(name="GOCACHE", value="cache")],
+        )
+    )
+    generic = mock.Mock(
+        return_value=RequestOutput.from_obj_list(
+            [Component(name="artifact", purl="pkg:generic/artifact")]
+        )
+    )
+    with mock.patch.dict("hermeto.core.resolver._package_managers", gomod=go, generic=generic):
+        invoke_expecting_success(app, ["fetch-deps", "--source", "src", json.dumps(data)])
+    assert go.call_args.args[0].gomod_packages[0].cgo_disable is False
+    dest = tmp_cwd / DEFAULT_OUTPUT
+    config = json.loads((dest / ".build-config.json").read_text())
+    assert config["options"] == options
+    assert config["environment_variables"] == [{"name": "GOCACHE", "value": "cache"}]
+    sbom = json.loads((dest / "bom.json").read_text())
+    assert {component["name"] for component in sbom["components"]} == {"api", "artifact"}
+
+
+def test_inject_arch_specific_repo(tmp_cwd: Path) -> None:
+    rpm = tmp_cwd / "deps/rpm"
+    (rpm / "x86_64/baseos").mkdir(parents=True)
+    (rpm / "aarch64/appstream").mkdir(parents=True)
+    (tmp_cwd / ".build-config.json").write_text(
+        RequestOutput.empty().build_config.model_dump_json()
+    )
+    (tmp_cwd / "options.json").write_text('{"rpm":{"dnf":{"baseos":{"enabled":"0"}}}}')
+    with mock.patch("hermeto.core.package_managers.rpm.main._createrepo"):
+        invoke_expecting_success(app, ["inject-files", ".", "--backend-options", "options.json"])
+    x86 = ConfigParser()
+    x86.read(rpm / "x86_64/repos.d/hermeto.repo")
+    assert x86["baseos"]["enabled"] == "0"
+    arm = ConfigParser()
+    arm.read(rpm / "aarch64/repos.d/hermeto.repo")
+    assert arm.sections() == ["appstream"]
+    assert "enabled" not in arm["appstream"]
+
+
+def test_prepare_matches_separate_commands(tmp_cwd: Path) -> None:
+    project = tmp_cwd / "project.conf"
+    output = RequestOutput.from_obj_list(
+        [Component(name="api", purl="pkg:golang/api")],
+        environment_variables=[
+            EnvironmentVariable(name="GOCACHE", value="${output_dir}/deps/gomod")
+        ],
+        project_files=[ProjectFile(abspath=project, template="${output_dir}/deps")],
+    )
+    target = ["--for-output-dir", "/mount"]
+    with mock_fetch_deps(output=output):
+        invoke_expecting_success(app, ["fetch-deps", "gomod", "--output", "separate"])
+        invoke_expecting_success(app, ["inject-files", "separate", *target])
+        invoke_expecting_success(
+            app, ["generate-env", "separate", *target, "-o", "separate/hermeto.env"]
+        )
+        expected = project.read_text()
+        project.unlink()
+        invoke_expecting_success(
+            app, ["prepare", "gomod", "--output", "combined", "--inject-files", *target]
+        )
+    assert project.read_text() == expected == "/mount/deps"
+    for name in ("hermeto.env", ".build-config.json", "bom.json"):
+        assert (tmp_cwd / "combined" / name).read_bytes() == (
+            tmp_cwd / "separate" / name
+        ).read_bytes()
+
+
+def test_rpm_override_case_and_literal_percent(tmp_cwd: Path) -> None:
+    arch = tmp_cwd / "deps/rpm/x86_64"
+    (arch / "baseos").mkdir(parents=True)
+    config = BuildConfig(
+        environment_variables=[],
+        project_files=[],
+        options={"rpm": {"dnf": {"baseos": {"enabled": 1}}}},
+    )
+    (tmp_cwd / ".build-config.json").write_text(config.model_dump_json())
+    (tmp_cwd / "options.json").write_text(
+        '{"rpm":{"dnf":{"baseos":{"ENABLED":0,"name":"100% local"}}}}'
+    )
+    with mock.patch("hermeto.core.package_managers.rpm.main._createrepo"):
+        invoke_expecting_success(app, ["inject-files", ".", "--backend-options", "options.json"])
+    repo = ConfigParser(interpolation=None)
+    repo.read(arch / "repos.d/hermeto.repo")
+    assert repo["baseos"]["enabled"] == "0"
+    assert repo["baseos"]["name"] == "100% local"
+
+
+def test_conflicting_rpm_overrides_preserve_project(tmp_cwd: Path) -> None:
+    (tmp_cwd / "deps/rpm/x86_64/baseos").mkdir(parents=True)
+    project = tmp_cwd / "project"
+    project.write_text("original")
+    config = BuildConfig(
+        environment_variables=[],
+        project_files=[ProjectFile(abspath=project, template="changed")],
+    )
+    (tmp_cwd / ".build-config.json").write_text(config.model_dump_json())
+    (tmp_cwd / "options.json").write_text('{"rpm":{"dnf":{"baseos":{"enabled":1,"ENABLED":0}}}}')
+    invoke_expecting_invalid_usage(
+        app, ["inject-files", ".", "--backend-options", "options.json"], ExitError.ERR_INVALID_INPUT
+    )
+    assert project.read_text() == "original"
+
+
+def test_classic_workspace_preserves_dependencies(tmp_cwd: Path) -> None:
+    (tmp_cwd / "yarn.lock").write_text("# yarn lockfile v1\n")
+    deps = tmp_cwd / DEFAULT_OUTPUT / "deps"
+    deps.mkdir(parents=True)
+    with mock_fetch_deps() as fetch:
+        invoke_expecting_invalid_usage(
+            app, ["fetch-deps", "yarn", "--workspace", "web"], ExitError.ERR_INVALID_INPUT
+        )
+    fetch.assert_not_called()
+    assert deps.exists()
