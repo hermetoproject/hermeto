@@ -77,6 +77,14 @@ The main parameter (PKG) can handle different types of definitions
 - JSON file path: `/path/to/input-file.json`, where the file contains
   any supported JSON input
 
+For Go, `--cgo-disable` and the JSON flag `cgo-disable` apply to all Go
+projects unless a project sets `cgo_disable` explicitly. A value of `false`
+leaves Go's default behavior in place during prefetch.
+
+```shell
+hermeto fetch-deps --cgo-disable '[{"type":"gomod","path":"api"},{"type":"gomod","path":"worker","cgo_disable":false}]'
+```
+
 See also `hermeto fetch-deps --help`.
 
 Using the JSON array object, multiple package managers can be used to resolve

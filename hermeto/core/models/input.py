@@ -321,6 +321,7 @@ class GomodPackageInput(_PackageInputBase):
     """Accepted input for a gomod package."""
 
     type: Literal["gomod"]
+    cgo_disable: bool | None = None
 
 
 class MavenPackageInput(_PackageInputBase):
@@ -489,11 +490,16 @@ class Request(pydantic.BaseModel):
     packages: list[PackageInput]
     flags: frozenset[Flag] = frozenset()
 
-    @pydantic.field_validator("packages")
-    @classmethod
-    def _unique_packages(cls, packages: list[PackageInput]) -> list[PackageInput]:
-        """De-duplicate the packages to be processed."""
-        return unique(packages, by=lambda pkg: (pkg.type, pkg.path))
+    @pydantic.model_validator(mode="after")
+    def _resolve_options(self) -> Self:
+        # Resolve inheritance before comparing duplicates without mutating caller-owned inputs.
+        packages = []
+        for package in self.packages:
+            if isinstance(package, GomodPackageInput) and package.cgo_disable is None:
+                package = package.model_copy(update={"cgo_disable": "cgo-disable" in self.flags})
+            packages.append(package)
+        self.packages = unique(packages, by=lambda pkg: (pkg.type, pkg.path))
+        return self
 
     @pydantic.field_validator("packages")
     @classmethod
