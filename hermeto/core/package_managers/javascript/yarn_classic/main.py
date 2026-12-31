@@ -222,10 +222,14 @@ def _get_path_to_yarn_lock(project: Project) -> Path:
     return project.source_dir.join_within_root("yarn.lock").path
 
 
+def is_classic_lockfile(path: Path) -> bool:
+    """Identify Yarn Classic by its lockfile marker."""
+    return _yarn_classic_pattern in path.read_text()
+
+
 def _reject_if_wrong_lockfile_version(project: Project) -> None:
     yarnlock_path = _get_path_to_yarn_lock(project)
-    text = yarnlock_path.read_text()
-    if _yarn_classic_pattern not in text:
+    if not is_classic_lockfile(yarnlock_path):
         raise NotV1Lockfile(project.source_dir)
 
 

@@ -77,6 +77,19 @@ The main parameter (PKG) can handle different types of definitions
 - JSON file path: `/path/to/input-file.json`, where the file contains
   any supported JSON input
 
+With a bare backend name, repeat `--path` to select projects under `--source`.
+Each project gets the same options regardless of their order. For example,
+this reads each project's own `prod.txt` and skips the repository root.
+
+```shell
+hermeto fetch-deps pip --path api --path worker --requirements-file prod.txt
+```
+
+For pip, repeat `--requirements-file` or `--requirements-build-file` to select
+multiple files. Use `--workspace` to select one or more workspaces with npm
+or Yarn v4, and `--lockfile` to select a generic lockfile. With JSON or a
+request file, specify these fields inside the request instead.
+
 For Go, `--cgo-disable` and the JSON flag `cgo-disable` apply to all Go
 projects unless a project sets `cgo_disable` explicitly. A value of `false`
 leaves Go's default behavior in place during prefetch.

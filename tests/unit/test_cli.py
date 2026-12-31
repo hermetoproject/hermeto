@@ -1307,9 +1307,39 @@ class TestMergeSboms:
             assert Path(fp.name).lstat().st_size > 0, "SBOM failed to be written to output file!"
 
 
+def test_project_options(tmp_cwd: Path) -> None:
+    for name in ("api", "worker"):
+        (tmp_cwd / name).mkdir()
+    with mock_fetch_deps() as fetch:
+        invoke_expecting_success(
+            app,
+            [
+                "fetch-deps",
+                "--path",
+                "api",
+                "pip",
+                "--requirements-file",
+                "a.txt",
+                "--path",
+                "worker",
+                "--requirements-file",
+                "b.txt",
+            ],
+        )
+    fetch.assert_called_once()
+    projects = fetch.call_args.args[0].pip_packages
+    assert [p.path for p in projects] == [Path("api"), Path("worker")]
+    for project in projects:
+        assert project.requirements_files == [Path("a.txt"), Path("b.txt")]
+        assert project.requirements_build_files is None
+
+
 @pytest.mark.parametrize(
     "args",
     [
+        ["fetch-deps", "pip", "--workspace", "web"],
+        ["fetch-deps", '{"type":"gomod"}', "--path", "."],
+        ["fetch-deps", "request", "--path", "."],
         ["fetch-deps", '{"packages":[{"type":"pip"}],"backend_options":{"rpm":{}}}'],
         ["fetch-deps", '{"packages":[{"type":"rpm"}],"backend_options":{"rpm":{"dnf":null}}}'],
     ],
@@ -1476,3 +1506,15 @@ def test_conflicting_rpm_overrides_preserve_project(tmp_cwd: Path) -> None:
         app, ["inject-files", ".", "--backend-options", "options.json"], ExitError.ERR_INVALID_INPUT
     )
     assert project.read_text() == "original"
+
+
+def test_classic_workspace_preserves_dependencies(tmp_cwd: Path) -> None:
+    (tmp_cwd / "yarn.lock").write_text("# yarn lockfile v1\n")
+    deps = tmp_cwd / DEFAULT_OUTPUT / "deps"
+    deps.mkdir(parents=True)
+    with mock_fetch_deps() as fetch:
+        invoke_expecting_invalid_usage(
+            app, ["fetch-deps", "yarn", "--workspace", "web"], ExitError.ERR_INVALID_INPUT
+        )
+    fetch.assert_not_called()
+    assert deps.exists()

@@ -47,6 +47,12 @@ def get_experimental_backends() -> list[PackageManagerType | str]:
     return sorted(x for x in _package_managers if x.startswith("x-"))
 
 
+def validate_workspace_selection(request: Request) -> None:
+    """Check workspace shorthand for the selected backends."""
+    if request.yarn_packages:
+        metayarn.validate_workspace_selection(request)
+
+
 def resolve_packages(request: Request) -> RequestOutput:
     """
     Resolve all packages specified in a request.

@@ -8,7 +8,7 @@ import shutil
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import pydantic
 import typer
@@ -40,6 +40,7 @@ from hermeto.core.resolver import (
     inject_files_post,
     inject_files_pre,
     resolve_packages,
+    validate_workspace_selection,
 )
 from hermeto.core.rooted_path import RootedPath
 from hermeto.interface.logging import LogLevel, setup_logging
@@ -58,8 +59,8 @@ FETCH_DEPS_HELP = f"""\
     {APP_NAME} fetch-deps gomod
 
     \b
-    # pip package in the root of the source directory
-    {APP_NAME} fetch-deps --source ./my-repo pip
+    # pip project with a custom requirements file
+    {APP_NAME} fetch-deps pip --path service --requirements-file prod.txt
 
     \b
     # gomod package in a subpath of the source directory (./my-repo/subpath)
@@ -260,9 +261,9 @@ def _looks_like_input_file(value: str) -> bool:
 
 
 class _Input(pydantic.BaseModel, extra="forbid"):
-    backend_options: BackendOptions = BackendOptions()
     packages: list[PackageInput]
     flags: list[Flag] = list()
+    backend_options: BackendOptions = BackendOptions()
 
 
 @app.command()
@@ -354,70 +355,139 @@ def _merge_raw_sources(
     return result
 
 
-@app.command(help=FETCH_DEPS_HELP)
-@handle_errors
-def fetch_deps(  # noqa: D103 -- docstring becomes part of --help message
+# Values supplied by repeating a project option on the command line.
+ProjectOptionValues = list[str]
+
+FETCH_RAW_INPUT = typer.Argument(
+    ...,
+    help="Specify a backend name, inline JSON, or a path to a JSON request file.",
+    metavar="PKG",
+    callback=_if_json_then_validate,
+)
+FETCH_SOURCE = typer.Option(
+    DEFAULT_SOURCE,
+    exists=True,
+    file_okay=False,
+    resolve_path=True,
+    help="Process the git repository at this path.",
+)
+FETCH_OUTPUT = typer.Option(
+    DEFAULT_OUTPUT,
+    file_okay=False,
+    resolve_path=True,
+    help="Write output files to this directory.",
+)
+FETCH_DEV_PACKAGE_MANAGERS = typer.Option(
+    False,
+    "--dev-package-managers",
+    help="DEPRECATED (no longer has any effect when set). Use x-<pkg> syntax for experimental package managers instead.",
+)
+FETCH_CGO_DISABLE = typer.Option(
+    False, "--cgo-disable", help="Set CGO_ENABLED=0 while processing gomod packages."
+)
+FETCH_FORCE_GOMOD_TIDY = typer.Option(
+    False,
+    "--force-gomod-tidy",
+    help=(
+        "DEPRECATED (no longer has any effect when set). "
+        "Run 'go mod tidy' after downloading go dependencies."
+    ),
+)
+FETCH_GOMOD_VENDOR = typer.Option(
+    False,
+    "--gomod-vendor",
+    help=(
+        "DEPRECATED (no longer has any effect when set). "
+        "Fetch go deps via 'go mod vendor' rather than 'go mod download'. If you "
+        "have a vendor/ dir, one of --gomod-vendor/--gomod-vendor-check is required."
+    ),
+)
+FETCH_GOMOD_VENDOR_CHECK = typer.Option(
+    False,
+    "--gomod-vendor-check",
+    help=(
+        "DEPRECATED (no longer has any effect when set). "
+        "Same as gomod-vendor, but will not make unexpected changes if you "
+        "already have a vendor/ directory (will fail if changes would be made)."
+    ),
+)
+PROJECT_HELP = (
+    " Bare backend only. Options apply to all paths in any order. Use JSON for different settings."
+)
+PathsOption = Annotated[
+    ProjectOptionValues | None,
+    typer.Option(
+        "--path",
+        help="Select a project path (default .). Repeat for multiple projects." + PROJECT_HELP,
+    ),
+]
+RequirementsFilesOption = Annotated[
+    ProjectOptionValues | None,
+    typer.Option(
+        "--requirements-file",
+        rich_help_panel="pip",
+        help="Select a requirements file. Repeat for multiple files." + PROJECT_HELP,
+    ),
+]
+RequirementsBuildFilesOption = Annotated[
+    ProjectOptionValues | None,
+    typer.Option(
+        "--requirements-build-file",
+        rich_help_panel="pip",
+        help="Select a build requirements file. Repeat for multiple files." + PROJECT_HELP,
+    ),
+]
+WorkspacesOption = Annotated[
+    ProjectOptionValues | None,
+    typer.Option(
+        "--workspace",
+        rich_help_panel="npm and Yarn v4",
+        help="Select a workspace. Repeat for multiple workspaces." + PROJECT_HELP,
+    ),
+]
+FETCH_LOCKFILE = typer.Option(
+    None,
+    "--lockfile",
+    rich_help_panel="generic",
+    help="Select a lockfile." + PROJECT_HELP,
+)
+
+
+def _fetch_deps(
     ctx: typer.Context,  # noqa: ARG001
-    raw_input: str = typer.Argument(
-        ...,
-        help="Specify JSON input or path to JSON input file to process. See usage examples.",
-        metavar="PKG",
-        callback=_if_json_then_validate,
-    ),
-    source: Path = typer.Option(
-        DEFAULT_SOURCE,
-        exists=True,
-        file_okay=False,
-        resolve_path=True,
-        help="Process the git repository at this path.",
-    ),
-    output: Path = typer.Option(
-        DEFAULT_OUTPUT,
-        file_okay=False,
-        resolve_path=True,
-        help="Write output files to this directory.",
-    ),
-    dev_package_managers: bool = typer.Option(
-        False,
-        "--dev-package-managers",
-        help="DEPRECATED (no longer has any effect when set). Use x-<pkg> syntax for experimental package managers instead.",
-    ),
-    cgo_disable: bool = typer.Option(
-        False, "--cgo-disable", help="Set CGO_ENABLED=0 while processing gomod packages."
-    ),
-    force_gomod_tidy: bool = typer.Option(
-        False,
-        "--force-gomod-tidy",
-        help=(
-            "DEPRECATED (no longer has any effect when set). "
-            "Run 'go mod tidy' after downloading go dependencies."
-        ),
-    ),
-    gomod_vendor: bool = typer.Option(
-        False,
-        "--gomod-vendor",
-        help=(
-            "DEPRECATED (no longer has any effect when set). "
-            "Fetch go deps via 'go mod vendor' rather than 'go mod download'. If you "
-            "have a vendor/ dir, one of --gomod-vendor/--gomod-vendor-check is required."
-        ),
-    ),
-    gomod_vendor_check: bool = typer.Option(
-        False,
-        "--gomod-vendor-check",
-        help=(
-            "DEPRECATED (no longer has any effect when set). "
-            "Same as gomod-vendor, but will not make unexpected changes if you "
-            "already have a vendor/ directory (will fail if changes would be made)."
-        ),
-    ),
+    raw_input: str = FETCH_RAW_INPUT,
+    source: Path = FETCH_SOURCE,
+    output: Path = FETCH_OUTPUT,
+    dev_package_managers: bool = FETCH_DEV_PACKAGE_MANAGERS,
+    cgo_disable: bool = FETCH_CGO_DISABLE,
+    force_gomod_tidy: bool = FETCH_FORCE_GOMOD_TIDY,
+    gomod_vendor: bool = FETCH_GOMOD_VENDOR,
+    gomod_vendor_check: bool = FETCH_GOMOD_VENDOR_CHECK,
+    paths: PathsOption = None,
+    requirements_files: RequirementsFilesOption = None,
+    requirements_build_files: RequirementsBuildFilesOption = None,
+    workspaces: WorkspacesOption = None,
+    lockfile: str | None = FETCH_LOCKFILE,
     sbom_type: SBOMFormat = SBOM_TYPE_OPTION,
 ) -> None:
     """Fetch dependencies for supported package managers."""
 
     def normalize_input() -> dict[str, list[Any]]:
         """Format raw_input so it can be parsed by the _Input class."""
-        input_str = Path(raw_input).read_text() if _looks_like_input_file(raw_input) else raw_input
+        is_file = _looks_like_input_file(raw_input)
+        fields = {
+            key: value
+            for key, value in {
+                "requirements_files": requirements_files,
+                "requirements_build_files": requirements_build_files,
+                "workspaces": workspaces,
+                "lockfile": lockfile,
+            }.items()
+            if value is not None and value != []
+        }
+        if (paths or fields) and (is_file or _looks_like_json(raw_input)):
+            raise InvalidInput("Set project options inside the JSON or use a bare backend name.")
+        input_str = Path(raw_input).read_text() if is_file else raw_input
 
         if _looks_like_json(input_str):
             parsed_input = json.loads(input_str)
@@ -434,7 +504,9 @@ def fetch_deps(  # noqa: D103 -- docstring becomes part of --help message
                 return {"packages": parsed_input}
         else:
             # is a str
-            return {"packages": [{"type": input_str}]}
+            return {
+                "packages": [{"type": input_str, "path": path, **fields} for path in paths or ["."]]
+            }
 
     def combine_option_and_json_flags(json_flags: list[Flag]) -> list[str]:
         flag_names = [
@@ -471,6 +543,9 @@ def fetch_deps(  # noqa: D103 -- docstring becomes part of --help message
         },
     )
 
+    if workspaces:
+        validate_workspace_selection(request)
+
     deps_dir = output / "deps"
     if deps_dir.exists():
         log.debug(f"Removing existing deps directory '{deps_dir}'")
@@ -493,6 +568,10 @@ def fetch_deps(  # noqa: D103 -- docstring becomes part of --help message
     )
 
     log.info(r"All dependencies fetched successfully \o/")
+
+
+# Only the CLI boundary translates failures to exit codes. prepare shares the operation.
+app.command("fetch-deps", help=FETCH_DEPS_HELP)(handle_errors(_fetch_deps))
 
 
 FROM_OUTPUT_DIR_ARG = typer.Argument(
