@@ -21,7 +21,7 @@ import yaml
 import hermeto.core.config as config_file
 from hermeto import APP_NAME
 from hermeto.core.constants import Mode
-from hermeto.core.errors import ExitError
+from hermeto.core.errors import ExitError, InvalidInput
 from hermeto.core.models.input import DnfOptions, Request
 from hermeto.core.models.output import (
     BuildConfig,
@@ -1342,6 +1342,14 @@ def test_project_options(tmp_cwd: Path) -> None:
         ["fetch-deps", "request", "--path", "."],
         ["fetch-deps", '{"packages":[{"type":"pip"}],"backend_options":{"rpm":{}}}'],
         ["fetch-deps", '{"packages":[{"type":"rpm"}],"backend_options":{"rpm":{"dnf":null}}}'],
+        ["prepare", "pip", "--env-file", "missing/build.env"],
+        ["prepare", "pip", "--env-file", "missing/../build.env"],
+        ["prepare", "pip", "--output", "new.env", "--env-file", "new.env"],
+        ["prepare", "pip", "--env-file", "request/build.env"],
+        ["prepare", "pip", "--env-file", ".", "--env-format", "env"],
+        ["prepare", "pip", "--env-file", "hermeto-output/bom.json"],
+        ["prepare", "pip", "--env-file", "hermeto-output/.build-config.json"],
+        ["prepare", "pip", "--env-file", "hermeto-output/deps/test.env"],
     ],
 )
 def test_invalid_options_preserve_output(tmp_cwd: Path, args: CliArgs) -> None:
@@ -1377,6 +1385,47 @@ def test_scoped_options(tmp_cwd: Path, as_file: bool) -> None:
     request = fetch.call_args.args[0]
     assert [p.cgo_disable for p in request.gomod_packages] == [True, False]
     assert request.backend_options.model_dump(exclude_unset=True) == {"rpm": {"dnf": {}}}
+
+
+def test_prepare_injection(tmp_cwd: Path) -> None:
+    target = tmp_cwd / "mount"
+    with mock_fetch_deps(), mock.patch("hermeto.interface.cli.inject_files_post") as inject:
+        invoke_expecting_success(app, ["prepare", "gomod"])
+        inject.assert_not_called()
+        assert (tmp_cwd / DEFAULT_OUTPUT / "hermeto.env").is_file()
+        invoke_expecting_success(
+            app,
+            [
+                "prepare",
+                "gomod",
+                "--inject-files",
+                "--for-output-dir",
+                str(target),
+                "--env-file",
+                "environment",
+                "--env-format",
+                "json",
+            ],
+        )
+        inject.assert_called_once_with(
+            from_output_dir=tmp_cwd / DEFAULT_OUTPUT, for_output_dir=target, options=None
+        )
+        assert json.loads((tmp_cwd / "environment").read_text()) == []
+
+
+def test_prepare_stops_on_injection_error(tmp_cwd: Path) -> None:
+    env = tmp_cwd / "old.env"
+    env.write_text("old")
+    with (
+        mock_fetch_deps(),
+        mock.patch("hermeto.interface.cli.inject_files_post", side_effect=InvalidInput("failed")),
+    ):
+        invoke_expecting_invalid_usage(
+            app,
+            ["prepare", "gomod", "--inject-files", "--env-file", str(env)],
+            ExitError.ERR_INVALID_INPUT,
+        )
+    assert env.read_text() == "old"
 
 
 def test_injection_overrides(tmp_cwd: Path) -> None:
@@ -1417,6 +1466,21 @@ def test_rpm_request_options(tmp_cwd: Path, explicit: DnfOptions | None) -> None
     invoke_expecting_success(app, ["fetch-deps", "--source", "src", json.dumps(data)])
     config = json.loads((tmp_cwd / DEFAULT_OUTPUT / ".build-config.json").read_text())
     assert config["options"]["rpm"]["dnf"] == (legacy if explicit is None else explicit)
+
+
+def test_prepare_fetch_option_parity() -> None:
+    group = typer.main.get_command(app)
+    assert isinstance(group, typer.core.TyperGroup)
+    commands = group.commands
+    fetch = commands["fetch-deps"]
+    prepare = commands["prepare"]
+    shared = {p.name: p for p in prepare.params}
+    for param in fetch.params:
+        other = shared[param.name]
+        assert param.opts == other.opts
+        assert param.default == other.default
+        assert param.required == other.required
+        assert param.multiple == other.multiple
 
 
 def test_mixed_backend_options(tmp_cwd: Path) -> None:
@@ -1470,6 +1534,34 @@ def test_inject_arch_specific_repo(tmp_cwd: Path) -> None:
     arm.read(rpm / "aarch64/repos.d/hermeto.repo")
     assert arm.sections() == ["appstream"]
     assert "enabled" not in arm["appstream"]
+
+
+def test_prepare_matches_separate_commands(tmp_cwd: Path) -> None:
+    project = tmp_cwd / "project.conf"
+    output = RequestOutput.from_obj_list(
+        [Component(name="api", purl="pkg:golang/api")],
+        environment_variables=[
+            EnvironmentVariable(name="GOCACHE", value="${output_dir}/deps/gomod")
+        ],
+        project_files=[ProjectFile(abspath=project, template="${output_dir}/deps")],
+    )
+    target = ["--for-output-dir", "/mount"]
+    with mock_fetch_deps(output=output):
+        invoke_expecting_success(app, ["fetch-deps", "gomod", "--output", "separate"])
+        invoke_expecting_success(app, ["inject-files", "separate", *target])
+        invoke_expecting_success(
+            app, ["generate-env", "separate", *target, "-o", "separate/hermeto.env"]
+        )
+        expected = project.read_text()
+        project.unlink()
+        invoke_expecting_success(
+            app, ["prepare", "gomod", "--output", "combined", "--inject-files", *target]
+        )
+    assert project.read_text() == expected == "/mount/deps"
+    for name in ("hermeto.env", ".build-config.json", "bom.json"):
+        assert (tmp_cwd / "combined" / name).read_bytes() == (
+            tmp_cwd / "separate" / name
+        ).read_bytes()
 
 
 def test_rpm_override_case_and_literal_percent(tmp_cwd: Path) -> None:

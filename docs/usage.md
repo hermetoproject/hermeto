@@ -2,6 +2,7 @@
 
 - [General process](#general-process)
   - [Pre-fetch dependencies](#pre-fetch-dependencies)
+  - [Prepare a build](#prepare-a-build)
   - [Generate environment variables](#generate-environment-variables)
   - [Inject project files](#inject-project-files)
   - [Merge SBOMs](#merge-sboms)
@@ -116,6 +117,24 @@ and produce an inaccurate SBOM.*
 > [!WARNING]
 > Any file in the source repository may be a symlink, but it must not point
 > outside the source repository. Hermeto may refuse to process input that does.
+
+### Prepare a build
+
+`prepare` accepts the same inputs as `fetch-deps` and writes an environment
+file after fetching. The default is `hermeto.env` inside the output directory.
+
+```shell
+hermeto prepare --source ./repo --for-output-dir /tmp/hermeto-output \
+  --env-file ./build.env gomod --path api
+```
+
+Use `--env-format env` or `--env-format json` to override suffix inference.
+Create the parent directory first unless fetching will create it.
+Keep the file outside the output's `deps/` directory and separate from
+`bom.json` and `.build-config.json`. Add `--inject-files` to modify project
+files before generating the environment. Both stages use `--for-output-dir`.
+A failed stage stops the command. Earlier output and old environment files
+may remain, so check the exit code before using the file.
 
 ### Generate environment variables
 

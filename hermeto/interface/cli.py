@@ -4,6 +4,7 @@ import enum
 import functools
 import json
 import logging
+import os
 import shutil
 import sys
 from collections.abc import Callable
@@ -602,6 +603,12 @@ def generate_env(
     ),
 ) -> None:
     """Generate the environment variables needed to use the fetched dependencies."""
+    _generate_env(from_output_dir, for_output_dir, output, fmt)
+
+
+def _generate_env(
+    from_output_dir: Path, for_output_dir: Path | None, output: Path | None, fmt: EnvFormat | None
+) -> None:
     fmt = fmt or (EnvFormat.based_on_suffix(output) if output else EnvFormat.json)
     for_output_dir = for_output_dir or from_output_dir
     fetch_deps_output = _get_build_config(from_output_dir)
@@ -658,6 +665,91 @@ def _inject_files(
         for_output_dir=for_output_dir,
         options=fetch_deps_output.options,
     )
+
+
+def _validate_env_destination(destination: Path, output: Path) -> None:
+    """Reject unusable environment paths before fetch clears the dependency cache."""
+    resolved = destination.resolve()
+    if resolved in (output / "bom.json", output / ".build-config.json") or resolved.is_relative_to(
+        output / "deps"
+    ):
+        raise InvalidInput(
+            "Choose an --env-file outside deps that does not replace the SBOM or build configuration."
+        )
+    if output.is_relative_to(resolved) or (destination.exists() and not destination.is_file()):
+        raise InvalidInput(f"Choose a regular file for --env-file: {destination}")
+    parent = destination.absolute().parent
+    if not parent.exists() and (not output.is_relative_to(parent) or ".." in parent.parts):
+        raise InvalidInput(f"Create the environment file directory first: {parent}")
+    # Fetch creates the output directory and any missing ancestors.
+    while not parent.exists():
+        parent = parent.parent
+    target = resolved if resolved.exists() else parent
+    if not parent.is_dir() or not os.access(parent, os.X_OK) or not os.access(target, os.W_OK):
+        raise InvalidInput(f"Choose a writable --env-file destination: {destination}")
+
+
+@app.command()
+@handle_errors
+def prepare(
+    ctx: typer.Context,
+    raw_input: str = FETCH_RAW_INPUT,
+    source: Path = FETCH_SOURCE,
+    output: Path = FETCH_OUTPUT,
+    dev_package_managers: bool = FETCH_DEV_PACKAGE_MANAGERS,
+    cgo_disable: bool = FETCH_CGO_DISABLE,
+    force_gomod_tidy: bool = FETCH_FORCE_GOMOD_TIDY,
+    gomod_vendor: bool = FETCH_GOMOD_VENDOR,
+    gomod_vendor_check: bool = FETCH_GOMOD_VENDOR_CHECK,
+    paths: PathsOption = None,
+    requirements_files: RequirementsFilesOption = None,
+    requirements_build_files: RequirementsBuildFilesOption = None,
+    workspaces: WorkspacesOption = None,
+    lockfile: str | None = FETCH_LOCKFILE,
+    sbom_type: SBOMFormat = SBOM_TYPE_OPTION,
+    env_file: Path | None = typer.Option(
+        None, help="Write environment to this file (default OUTPUT/hermeto.env)."
+    ),
+    env_format: EnvFormat | None = typer.Option(
+        None, help="Environment format (default inferred from suffix)."
+    ),
+    for_output_dir: Path | None = FOR_OUTPUT_DIR_OPTION,
+    inject_files: bool = typer.Option(
+        False, "--inject-files", help="Inject project files before generating the environment."
+    ),
+) -> None:
+    """Fetch dependencies and write the build environment.
+
+    Use a backend name for a single backend, or JSON for mixed projects.
+
+    hermeto prepare gomod --path service --env-file build.env
+    """
+    destination = env_file or output / "hermeto.env"
+    _validate_env_destination(destination, output)
+    fmt = env_format or EnvFormat.based_on_suffix(destination)
+    _fetch_deps(
+        ctx=ctx,
+        raw_input=raw_input,
+        source=source,
+        output=output,
+        dev_package_managers=dev_package_managers,
+        cgo_disable=cgo_disable,
+        force_gomod_tidy=force_gomod_tidy,
+        gomod_vendor=gomod_vendor,
+        gomod_vendor_check=gomod_vendor_check,
+        paths=paths,
+        requirements_files=requirements_files,
+        requirements_build_files=requirements_build_files,
+        workspaces=workspaces,
+        lockfile=lockfile,
+        sbom_type=sbom_type,
+    )
+    if inject_files:
+        _inject_files(output, for_output_dir, None)
+    try:
+        _generate_env(output, for_output_dir, destination, fmt)
+    except OSError as exc:
+        raise InvalidInput(f"Cannot write environment file {destination}: {exc}") from exc
 
 
 def _prevalidate_sbom_files_args(sbom_files_to_merge: list[Path]) -> list[Path]:
