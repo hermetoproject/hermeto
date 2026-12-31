@@ -147,6 +147,18 @@ hermeto inject-files ./hermeto-output --for-output-dir /tmp/hermeto-output
 The `--for-output-dir` option has the same meaning as the one used when
 generating environment variables.
 
+For RPM, set `backend_options.rpm.dnf` in the fetch request to replace the
+project-level DNF settings for all repositories. An empty map clears them.
+Omitting the field keeps the last non-empty project map. Keep SSL settings
+on the individual projects.
+
+```json
+{
+  "packages": [{"type": "rpm"}],
+  "backend_options": {"rpm": {"dnf": {"baseos": {"enabled": "1"}}}}
+}
+```
+
 *⚠ Hermeto may overwrite existing files. Please make sure you have no
 un-committed changes (that you are not prepared to lose) when calling
 inject-files.*

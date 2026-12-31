@@ -31,7 +31,7 @@ from hermeto.core.extras.config_show import (
     get_effective_config,
 )
 from hermeto.core.extras.envfile import EnvFormat, generate_envfile
-from hermeto.core.models.input import Flag, PackageInput, Request, parse_user_input
+from hermeto.core.models.input import BackendOptions, Flag, PackageInput, Request, parse_user_input
 from hermeto.core.models.output import BuildConfig
 from hermeto.core.models.sbom import Sbom, SPDXSbom, spdx_now
 from hermeto.core.resolver import (
@@ -259,6 +259,7 @@ def _looks_like_input_file(value: str) -> bool:
 
 
 class _Input(pydantic.BaseModel, extra="forbid"):
+    backend_options: BackendOptions = BackendOptions()
     packages: list[PackageInput]
     flags: list[Flag] = list()
 
@@ -464,6 +465,7 @@ def fetch_deps(  # noqa: D103 -- docstring becomes part of --help message
             "source_dir": source,
             "output_dir": output,
             "packages": input.packages,
+            "backend_options": input.backend_options,
             "flags": combine_option_and_json_flags(input.flags),
         },
     )

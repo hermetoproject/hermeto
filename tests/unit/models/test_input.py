@@ -447,6 +447,7 @@ class TestRequest:
                 },
             ],
             "flags": frozenset(),
+            "backend_options": {"rpm": {"dnf": {}}},
         }
         assert isinstance(request.source_dir, RootedPath)
         assert isinstance(request.output_dir, RootedPath)

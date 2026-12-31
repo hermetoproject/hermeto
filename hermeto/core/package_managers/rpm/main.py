@@ -23,7 +23,12 @@ from hermeto.core.errors import (
     InvalidLockfileFormat,
     LockfileNotFound,
 )
-from hermeto.core.models.input import ExtraOptions, Request, RpmBinaryFilters, SSLOptions
+from hermeto.core.models.input import (
+    ExtraOptions,
+    Request,
+    RpmBinaryFilters,
+    SSLOptions,
+)
 from hermeto.core.models.output import RequestOutput
 from hermeto.core.models.sbom import Component, Property, create_backend_annotation
 from hermeto.core.package_managers.general import async_download_files
@@ -37,6 +42,9 @@ log = logging.getLogger(__name__)
 
 DEFAULT_LOCKFILE_NAME = "rpms.lock.yaml"
 DEFAULT_PACKAGE_DIR = "deps/rpm"
+
+# RPM repository names collected across all output architectures.
+RepositoryIds = set[str]
 
 
 @dataclass
@@ -238,21 +246,18 @@ def fetch_rpm_source(request: Request) -> RequestOutput:
             )
         )
 
-        # FIXME: this is only ever good enough for a PoC, but needs to be handled properly in the
-        # future.
-        # It's unlikely that a project would be split into multiple packages, i.e. supplying
-        # multiple rpms.lock.yaml files. We'd end up generating a single .repo file anyway,
-        # however, although trying to pass conflicting options to DNF for identical repoids via the
-        # input JSON doesn't make much sense from practical perspective (i.e. there's going to be a
-        # single .repo file) the CLI technically allows it in the input JSON.
-        # We're deliberately taking the easy route here by only assuming the "last" set of options
-        # we found in the input JSON instead of doing a deep merge of all the nested dicts.
-        # Nevertheless, we'll at least emit a warning at the end so that the user is informed
         if package.options and package.options.dnf:
             options = package.options.model_dump()
             noptions += 1
 
-    if noptions > 1:
+    rpm = request.backend_options.rpm
+    if "dnf" in rpm.model_fields_set:
+        if noptions:
+            log.warning("backend_options.rpm.dnf replaces project DNF settings")
+        options = {"dnf": rpm.dnf}
+        for unknown in sorted(rpm.dnf.keys() - repository_ids(request.output_dir.path) - {"main"}):
+            log.warning("No fetched RPM repository matches %s", unknown)
+    elif noptions > 1:
         log.warning(
             "Multiple sets of DNF options detected on the input: "
             "Only one input RPM project package can specify extra DNF options, "
@@ -441,6 +446,15 @@ def _generate_sbom_components(
     return components
 
 
+def repository_ids(output_dir: Path) -> RepositoryIds:
+    """Collect repository IDs across all fetched architectures."""
+    return {
+        entry.name
+        for entry in (output_dir / DEFAULT_PACKAGE_DIR).glob("*/*")
+        if entry.is_dir() and entry.name != "repos.d"
+    }
+
+
 def inject_files_post(from_output_dir: Path, for_output_dir: Path, **kwargs: Any) -> None:
     """Run extra tasks for the RPM package manager (callback method) within `inject-files` cmd."""
     if Path.exists(from_output_dir.joinpath(DEFAULT_PACKAGE_DIR)):
@@ -493,7 +507,7 @@ def _generate_repofiles(
         if not arch.is_dir():
             continue
         log.debug(f"Preparing repofile content for arch '{arch.name}'")
-        repofile = _Repofile(defaults={"gpgcheck": "1"})
+        repofile = _Repofile(interpolation=None, defaults={"gpgcheck": "1"})
 
         for entry in arch.iterdir():
             if not entry.is_dir() or entry.name == "repos.d":

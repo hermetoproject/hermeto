@@ -21,7 +21,7 @@ import hermeto.core.config as config_file
 from hermeto import APP_NAME
 from hermeto.core.constants import Mode
 from hermeto.core.errors import ExitError
-from hermeto.core.models.input import Request
+from hermeto.core.models.input import DnfOptions, Request
 from hermeto.core.models.output import (
     BuildConfig,
     Component,
@@ -31,6 +31,9 @@ from hermeto.core.models.output import (
 )
 from hermeto.core.models.sbom import SPDXSbom
 from hermeto.interface.cli import DEFAULT_OUTPUT, DEFAULT_SOURCE, app
+
+# Argument tokens passed to the Hermeto CLI runner.
+CliArgs = list[str]
 
 runner = typer.testing.CliRunner()
 
@@ -1300,3 +1303,96 @@ class TestMergeSboms:
                 ["merge-sboms", "-o", fp.name, *extra_args, *sbom_files_to_merge],
             )
             assert Path(fp.name).lstat().st_size > 0, "SBOM failed to be written to output file!"
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["fetch-deps", '{"packages":[{"type":"pip"}],"backend_options":{"rpm":{}}}'],
+        ["fetch-deps", '{"packages":[{"type":"rpm"}],"backend_options":{"rpm":{"dnf":null}}}'],
+    ],
+)
+def test_invalid_options_preserve_output(tmp_cwd: Path, args: CliArgs) -> None:
+    (tmp_cwd / "request").write_text('{"type":"pip"}')
+    marker = tmp_cwd / DEFAULT_OUTPUT / "deps" / "keep"
+    marker.parent.mkdir(parents=True)
+    marker.touch()
+    with mock_fetch_deps() as fetch:
+        invoke_expecting_invalid_usage(app, args, ExitError.ERR_INVALID_INPUT)
+    fetch.assert_not_called()
+    assert marker.exists()
+
+
+@pytest.mark.parametrize("as_file", [True, False])
+def test_scoped_options(tmp_cwd: Path, as_file: bool) -> None:
+    (tmp_cwd / "worker").mkdir()
+    raw = json.dumps(
+        {
+            "packages": [
+                {"type": "gomod"},
+                {"type": "gomod", "cgo_disable": True},
+                {"type": "gomod", "path": "worker", "cgo_disable": False},
+                {"type": "rpm"},
+            ],
+            "backend_options": {"rpm": {"dnf": {}}},
+        }
+    )
+    if as_file:
+        (tmp_cwd / "request").write_text(raw)
+        raw = "request"
+    with mock_fetch_deps() as fetch:
+        invoke_expecting_success(app, ["fetch-deps", raw, "--cgo-disable"])
+    request = fetch.call_args.args[0]
+    assert [p.cgo_disable for p in request.gomod_packages] == [True, False]
+    assert request.backend_options.model_dump(exclude_unset=True) == {"rpm": {"dnf": {}}}
+
+
+@pytest.mark.parametrize("explicit", [None, {}, {"baseos": {"enabled": "0"}}])
+def test_rpm_request_options(tmp_cwd: Path, explicit: DnfOptions | None) -> None:
+    source = tmp_cwd / "src"
+    source.mkdir()
+    (source / "rpms.lock.yaml").write_text(
+        "lockfileVersion: 1\nlockfileVendor: redhat\narches: []\n"
+    )
+    legacy = {"baseos": {"gpgcheck": "1"}}
+    data = {
+        "packages": [{"type": "rpm", "options": {"dnf": legacy}}],
+        "backend_options": {"rpm": {} if explicit is None else {"dnf": explicit}},
+    }
+    invoke_expecting_success(app, ["fetch-deps", "--source", "src", json.dumps(data)])
+    config = json.loads((tmp_cwd / DEFAULT_OUTPUT / ".build-config.json").read_text())
+    assert config["options"]["rpm"]["dnf"] == (legacy if explicit is None else explicit)
+
+
+def test_mixed_backend_options(tmp_cwd: Path) -> None:
+    source = tmp_cwd / "src"
+    source.mkdir()
+    (source / "rpms.lock.yaml").write_text(
+        "lockfileVersion: 1\nlockfileVendor: redhat\narches: []\n"
+    )
+    options = {"rpm": {"dnf": {"baseos": {"enabled": "1"}}}}
+    data = {
+        "packages": [{"type": "gomod", "cgo_disable": False}, {"type": "rpm"}, {"type": "generic"}],
+        "flags": ["cgo-disable"],
+        "backend_options": options,
+    }
+    go = mock.Mock(
+        return_value=RequestOutput.from_obj_list(
+            [Component(name="api", purl="pkg:golang/api")],
+            environment_variables=[EnvironmentVariable(name="GOCACHE", value="cache")],
+        )
+    )
+    generic = mock.Mock(
+        return_value=RequestOutput.from_obj_list(
+            [Component(name="artifact", purl="pkg:generic/artifact")]
+        )
+    )
+    with mock.patch.dict("hermeto.core.resolver._package_managers", gomod=go, generic=generic):
+        invoke_expecting_success(app, ["fetch-deps", "--source", "src", json.dumps(data)])
+    assert go.call_args.args[0].gomod_packages[0].cgo_disable is False
+    dest = tmp_cwd / DEFAULT_OUTPUT
+    config = json.loads((dest / ".build-config.json").read_text())
+    assert config["options"] == options
+    assert config["environment_variables"] == [{"name": "GOCACHE", "value": "cache"}]
+    sbom = json.loads((dest / "bom.json").read_text())
+    assert {component["name"] for component in sbom["components"]} == {"api", "artifact"}
