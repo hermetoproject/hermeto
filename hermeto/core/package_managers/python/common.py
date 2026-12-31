@@ -22,6 +22,16 @@ from hermeto.core.models.input import PythonBinaryFilters
 log = logging.getLogger(__name__)
 
 
+# A PEP 503 simple index base URL, such as https://pypi.org/simple/.
+# Same as str, but must be an http(s) URL pointing at an index root.
+IndexUrl = str
+
+
+def is_pypi_index(url: IndexUrl) -> bool:
+    """Check if the URL is the default PyPI index, with or without a trailing slash."""
+    return url.rstrip("/") == pypi_simple.PYPI_SIMPLE_ENDPOINT.rstrip("/")
+
+
 class ProxyOverride(NamedTuple):
     """A simple container to hold resolved artifact proxy parameters."""
 

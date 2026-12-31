@@ -3,12 +3,12 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 
-import pypi_simple
 from packageurl import PackageURL
 
 from hermeto.core.models.input import CargoPackageInput
 from hermeto.core.models.property_semantics import PropertySet
 from hermeto.core.models.sbom import PROXY_COMMENT, PROXY_REF_TYPE, Component, ExternalReference
+from hermeto.core.package_managers.python.common import is_pypi_index
 from hermeto.core.rooted_path import RootedPath
 
 
@@ -78,7 +78,7 @@ class PyPIPackage(PipPackage):
 
     def _make_purl(self) -> str:
         qualifiers = None
-        if self.index_url.rstrip("/") != pypi_simple.PYPI_SIMPLE_ENDPOINT.rstrip("/"):
+        if not is_pypi_index(self.index_url):
             qualifiers = {"repository_url": self.index_url}
         return PackageURL(
             type="pypi",
