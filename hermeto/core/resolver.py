@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -53,7 +54,7 @@ def validate_workspace_selection(request: Request) -> None:
         metayarn.validate_workspace_selection(request)
 
 
-def resolve_packages(request: Request) -> RequestOutput:
+def resolve_packages(request: Request, *, summary: bool = False) -> RequestOutput:
     """
     Resolve all packages specified in a request.
 
@@ -66,7 +67,7 @@ def resolve_packages(request: Request) -> RequestOutput:
         source_backup = copy_directory(original_source_dir.path, Path(temp_dir).resolve())
 
         request.source_dir = RootedPath(source_backup)
-        output = _resolve_packages(request)
+        output = _resolve_packages(request, summary=summary)
         request.source_dir = original_source_dir
 
         # Update all project file paths that end up directly in the source repository
@@ -82,12 +83,23 @@ def resolve_packages(request: Request) -> RequestOutput:
         return output
 
 
-def _resolve_packages(request: Request) -> RequestOutput:
+def _resolve_packages(request: Request, *, summary: bool = False) -> RequestOutput:
     """Run all requested package managers, return their combined output."""
-    _supported_package_managers = _package_managers
-    requested_types = set(pkg.type for pkg in request.packages)
-    pkg_managers = [_supported_package_managers[type_] for type_ in sorted(requested_types)]
-    return sum([pkg_manager(request) for pkg_manager in pkg_managers], RequestOutput.empty())
+    progress = logging.getLogger("hermeto.progress")
+    output = RequestOutput.empty()
+    for backend in sorted({pkg.type for pkg in request.packages}):
+        if summary:
+            progress.info("Fetching %s dependencies", backend)
+        try:
+            result = _package_managers[backend](request)
+        except Exception:
+            if summary:
+                progress.error("Failed to fetch %s dependencies", backend)
+            raise
+        if summary:
+            progress.info("Fetched %s dependencies", backend)
+        output += result
+    return output
 
 
 def inject_files_pre(

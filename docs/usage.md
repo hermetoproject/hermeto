@@ -99,6 +99,15 @@ leaves Go's default behavior in place during prefetch.
 hermeto fetch-deps --cgo-disable '[{"type":"gomod","path":"api"},{"type":"gomod","path":"worker","cgo_disable":false}]'
 ```
 
+When stderr is a terminal, `fetch-deps` and `prepare` show per-backend
+progress, warnings and errors during fetching. Redirected stderr and
+`--log-level DEBUG` default to detailed logs. Override either default with
+`hermeto --log-summary fetch-deps ...` or `hermeto --no-log-summary prepare ...`.
+Hermeto checks stderr, so a Konflux task or other CI job that allocates a
+terminal should use `--no-log-summary` to keep detailed logs.
+At WARNING or higher, the INFO progress messages are hidden.
+Summary progress omits timestamps and level labels. Warnings and errors retain both.
+
 See also `hermeto fetch-deps --help`.
 
 Using the JSON array object, multiple package managers can be used to resolve

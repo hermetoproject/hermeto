@@ -7,6 +7,7 @@ import pytest
 from hermeto.interface.logging import (
     RESET,
     ColoredFormatter,
+    summary_logging,
 )
 
 
@@ -91,3 +92,36 @@ class TestColoredFormatter:
         fmt = ColoredFormatter(FMT, stream=FakeTTY(), color=True)
         result = fmt.format(_make_record(logging.INFO, "hello world"))
         assert result.endswith("hello world")
+
+
+def test_summary_logging_inherited_handlers(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    logger = logging.getLogger("hermeto")
+    monkeypatch.setattr(logger, "handlers", [])
+    monkeypatch.setattr(logger, "propagate", True)
+    caplog.set_level(logging.INFO)
+    caplog.set_level(logging.INFO, logger="hermeto")
+
+    with summary_logging():
+        logger.info("detail")
+        logger.getChild("core").info("backend detail")
+        logger.getChild("progress").info("progress")
+        logger.warning("warning")
+        logging.getLogger("other").info("unrelated")
+
+    logger.info("restored")
+    assert caplog.messages == ["progress", "warning", "unrelated", "restored"]
+
+
+@pytest.mark.parametrize("color", [False, True])
+def test_compact_fetch_progress(color: bool) -> None:
+    formatter = ColoredFormatter(FMT, color=color)
+    record = _make_record(logging.INFO, "Fetching pip dependencies")
+    record.name = "hermeto.progress"
+    message = record.getMessage()
+    assert formatter.format(record) == (f"\033[34m{message}{RESET}" if color else message)
+
+    failure = _make_record(logging.ERROR, "Failed to fetch pip dependencies")
+    failure.name = "hermeto.progress"
+    assert "ERROR" in formatter.format(failure)

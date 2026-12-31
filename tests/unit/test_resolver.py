@@ -78,7 +78,8 @@ def test_resolve_packages_updates_project_files(
         packages=[{"type": "pip"}, {"type": "npm"}, {"type": "gomod"}],
     )
 
-    def fake_resolve_packages(request: Request) -> RequestOutput:
+    def fake_resolve_packages(request: Request, *, summary: bool) -> RequestOutput:
+        assert not summary
         output = COMBINED_OUTPUT
         for project_file in output.build_config.project_files:
             project_file.abspath = request.source_dir.path / project_file.abspath.name
@@ -110,7 +111,8 @@ def test_source_dir_copy(
         packages=packages,
     )
 
-    def _resolve_packages(request: Request) -> RequestOutput:
+    def _resolve_packages(request: Request, *, summary: bool) -> RequestOutput:
+        assert not summary
         tmp_dir_name = request.source_dir.path.name
 
         # assert a temporary directory is being used
@@ -147,7 +149,8 @@ def test_project_files_fix_for_work_copy(
         packages=[{"type": "yarn"}],
     )
 
-    def _resolve_packages(request: Request) -> RequestOutput:
+    def _resolve_packages(request: Request, *, summary: bool) -> RequestOutput:
+        assert not summary
         # assert request is based on a copy of the source dir
         assert request.source_dir.path != tmp_path
         assert request.source_dir.path.name.endswith(".hermeto-source-copy")

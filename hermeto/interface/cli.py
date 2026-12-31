@@ -8,6 +8,7 @@ import os
 import shutil
 import sys
 from collections.abc import Callable
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -44,7 +45,7 @@ from hermeto.core.resolver import (
     validate_workspace_selection,
 )
 from hermeto.core.rooted_path import RootedPath
-from hermeto.interface.logging import LogLevel, setup_logging
+from hermeto.interface.logging import LogLevel, setup_logging, summary_logging
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_show_locals=False)
 log = logging.getLogger(__name__)
@@ -192,6 +193,12 @@ def main(  # noqa: D103 -- docstring becomes part of --help message
         resolve_path=True,
         readable=True,
     ),
+    log_summary: bool | None = typer.Option(
+        None,
+        "--log-summary/--no-log-summary",
+        help="Summarize fetch progress. Enabled by default on terminals unless logging at DEBUG.",
+        show_default=False,
+    ),
     log_level: LogLevel = typer.Option(
         LogLevel.INFO.value,
         "--log-level",
@@ -210,6 +217,10 @@ def main(  # noqa: D103 -- docstring becomes part of --help message
     ),
 ) -> None:
     setup_logging(log_level, color=color)
+    ctx.ensure_object(dict)
+    if log_summary is None:
+        log_summary = sys.stderr.isatty() and log_level != LogLevel.DEBUG
+    ctx.obj["log_summary"] = log_summary
     # Pass the CLI config path to subcommands via ctx.obj so they can forward
     # it to get_source_data() without relying on module-level global state.
     ctx.ensure_object(dict)
@@ -455,7 +466,7 @@ FETCH_LOCKFILE = typer.Option(
 
 
 def _fetch_deps(
-    ctx: typer.Context,  # noqa: ARG001
+    ctx: typer.Context,
     raw_input: str = FETCH_RAW_INPUT,
     source: Path = FETCH_SOURCE,
     output: Path = FETCH_OUTPUT,
@@ -531,44 +542,49 @@ def _fetch_deps(
 
         return flags
 
-    input = parse_user_input(_Input.model_validate, normalize_input())
+    with summary_logging() if ctx.obj["log_summary"] else nullcontext():
+        input = parse_user_input(_Input.model_validate, normalize_input())
 
-    request = parse_user_input(
-        Request.model_validate,
-        {
-            "source_dir": source,
-            "output_dir": output,
-            "packages": input.packages,
-            "backend_options": input.backend_options,
-            "flags": combine_option_and_json_flags(input.flags),
-        },
-    )
+        request = parse_user_input(
+            Request.model_validate,
+            {
+                "source_dir": source,
+                "output_dir": output,
+                "packages": input.packages,
+                "backend_options": input.backend_options,
+                "flags": combine_option_and_json_flags(input.flags),
+            },
+        )
 
-    if workspaces:
-        validate_workspace_selection(request)
+        if workspaces:
+            validate_workspace_selection(request)
 
-    deps_dir = output / "deps"
-    if deps_dir.exists():
-        log.debug(f"Removing existing deps directory '{deps_dir}'")
-        shutil.rmtree(deps_dir, ignore_errors=True)
+        deps_dir = output / "deps"
+        if deps_dir.exists():
+            log.debug(f"Removing existing deps directory '{deps_dir}'")
+            shutil.rmtree(deps_dir, ignore_errors=True)
 
-    request_output = resolve_packages(request)
+        if ctx.obj["log_summary"]:
+            request_output = resolve_packages(request, summary=True)
+        else:
+            request_output = resolve_packages(request)
 
-    request.output_dir.mkdir(parents=True, exist_ok=True)
-    request.output_dir.join_within_root(".build-config.json").write_text(
-        request_output.build_config.model_dump_json(indent=2, exclude_none=True)
-    )
+        request.output_dir.mkdir(parents=True, exist_ok=True)
+        request.output_dir.join_within_root(".build-config.json").write_text(
+            request_output.build_config.model_dump_json(indent=2, exclude_none=True)
+        )
 
-    if sbom_type == SBOMFormat.cyclonedx:
-        sbom: Sbom | SPDXSbom = request_output.generate_sbom()
-    else:
-        sbom = request_output.generate_sbom().to_spdx(doc_namespace="NOASSERTION")
-    request.output_dir.join_within_root("bom.json").write_text(
-        # the Sbom model has camelCase aliases in some fields
-        sbom.model_dump_json(indent=2, by_alias=True, exclude_none=True)
-    )
+        if sbom_type == SBOMFormat.cyclonedx:
+            sbom: Sbom | SPDXSbom = request_output.generate_sbom()
+        else:
+            sbom = request_output.generate_sbom().to_spdx(doc_namespace="NOASSERTION")
+        request.output_dir.join_within_root("bom.json").write_text(
+            # the Sbom model has camelCase aliases in some fields
+            sbom.model_dump_json(indent=2, by_alias=True, exclude_none=True)
+        )
 
-    log.info(r"All dependencies fetched successfully \o/")
+        if not ctx.obj["log_summary"]:
+            log.info(r"All dependencies fetched successfully \o/")
 
 
 # Only the CLI boundary translates failures to exit codes. prepare shares the operation.

@@ -1468,6 +1468,33 @@ def test_rpm_request_options(tmp_cwd: Path, explicit: DnfOptions | None) -> None
     assert config["options"]["rpm"]["dnf"] == (legacy if explicit is None else explicit)
 
 
+@pytest.mark.parametrize("level,progress", [("DEBUG", True), ("INFO", True), ("WARNING", False)])
+def test_summary_output(tmp_cwd: Path, level: str, progress: bool) -> None:
+    source = tmp_cwd / "src"
+    source.mkdir()
+    (source / "custom").write_text('metadata: {version: "1.0"}\nartifacts: []\n')
+    logger = logging.getLogger("hermeto")
+    with mock.patch.object(logger, "handlers", []), mock.patch.object(logger, "propagate", False):
+        result = invoke_expecting_success(
+            app,
+            [
+                "--log-summary",
+                "--log-level",
+                level,
+                "prepare",
+                "--source",
+                "src",
+                "generic",
+                "--lockfile",
+                "custom",
+            ],
+        )
+        assert ("Fetching generic dependencies" in result.output) == progress
+        assert ("Fetched generic dependencies" in result.output) == progress
+        assert "Reading generic lockfile" not in result.output
+        assert not logger.handlers[0].filters
+
+
 def test_prepare_fetch_option_parity() -> None:
     group = typer.main.get_command(app)
     assert isinstance(group, typer.core.TyperGroup)
@@ -1481,6 +1508,36 @@ def test_prepare_fetch_option_parity() -> None:
         assert param.default == other.default
         assert param.required == other.required
         assert param.multiple == other.multiple
+
+
+def test_summary_cleanup_and_failure(tmp_cwd: Path) -> None:
+    (tmp_cwd / DEFAULT_OUTPUT / "deps").mkdir(parents=True)
+    logger = logging.getLogger("hermeto")
+    with mock.patch.object(logger, "handlers", []), mock.patch.object(logger, "propagate", False):
+        result = runner.invoke(
+            app, ["--log-level", "DEBUG", "--log-summary", "fetch-deps", "generic"]
+        )
+        assert result.exit_code != 0
+        assert "Removing existing deps directory" not in result.output
+        assert "Failed to fetch generic dependencies" in result.output
+        assert not logger.handlers[0].filters
+
+
+@pytest.mark.parametrize(
+    "terminal, args, summary",
+    [
+        (True, [], True),
+        (False, [], False),
+        (True, ["--no-log-summary"], False),
+        (True, ["--log-level", "DEBUG"], False),
+        (False, ["--log-summary"], True),
+    ],
+)
+def test_fetch_logging_default(tmp_cwd: Path, terminal: bool, args: CliArgs, summary: bool) -> None:
+    with mock.patch("hermeto.interface.cli.sys") as system, mock_fetch_deps() as fetch:
+        system.stderr.isatty.return_value = terminal
+        invoke_expecting_success(app, [*args, "fetch-deps", "gomod"])
+    assert fetch.call_args.kwargs.get("summary", False) is summary
 
 
 def test_mixed_backend_options(tmp_cwd: Path) -> None:
