@@ -7,6 +7,7 @@ import os
 import re
 import tempfile
 from collections.abc import Callable, Iterator
+from configparser import ConfigParser
 from contextlib import chdir, contextmanager
 from pathlib import Path
 from textwrap import dedent
@@ -26,6 +27,7 @@ from hermeto.core.models.output import (
     BuildConfig,
     Component,
     EnvironmentVariable,
+    ProjectFile,
     RequestOutput,
     Sbom,
 )
@@ -1347,6 +1349,29 @@ def test_scoped_options(tmp_cwd: Path, as_file: bool) -> None:
     assert request.backend_options.model_dump(exclude_unset=True) == {"rpm": {"dnf": {}}}
 
 
+def test_injection_overrides(tmp_cwd: Path) -> None:
+    (tmp_cwd / "deps/rpm/x86_64/baseos").mkdir(parents=True)
+    config = tmp_cwd / ".build-config.json"
+    saved = {"rpm": {"dnf": {"baseos": {"enabled": "1", "gpgcheck": "1"}}}}
+    original = BuildConfig(
+        environment_variables=[], project_files=[], options=saved
+    ).model_dump_json()
+    config.write_text(original)
+    overrides = tmp_cwd / "options"
+    args = ["inject-files", ".", "--backend-options", str(overrides)]
+    with mock.patch("hermeto.interface.cli.inject_files_post") as inject:
+        overrides.write_text('{"rpm":{"dnf":{"unknown":{}}}}')
+        invoke_expecting_invalid_usage(app, args, ExitError.ERR_INVALID_INPUT)
+        inject.assert_not_called()
+        overrides.write_text('{"rpm":{"dnf":{"baseos":{"enabled":"0"}}}}')
+        invoke_expecting_success(app, args)
+        assert inject.call_args.kwargs["options"]["rpm"]["dnf"]["baseos"] == {
+            "enabled": "0",
+            "gpgcheck": "1",
+        }
+    assert config.read_text() == original
+
+
 @pytest.mark.parametrize("explicit", [None, {}, {"baseos": {"enabled": "0"}}])
 def test_rpm_request_options(tmp_cwd: Path, explicit: DnfOptions | None) -> None:
     source = tmp_cwd / "src"
@@ -1396,3 +1421,58 @@ def test_mixed_backend_options(tmp_cwd: Path) -> None:
     assert config["environment_variables"] == [{"name": "GOCACHE", "value": "cache"}]
     sbom = json.loads((dest / "bom.json").read_text())
     assert {component["name"] for component in sbom["components"]} == {"api", "artifact"}
+
+
+def test_inject_arch_specific_repo(tmp_cwd: Path) -> None:
+    rpm = tmp_cwd / "deps/rpm"
+    (rpm / "x86_64/baseos").mkdir(parents=True)
+    (rpm / "aarch64/appstream").mkdir(parents=True)
+    (tmp_cwd / ".build-config.json").write_text(
+        RequestOutput.empty().build_config.model_dump_json()
+    )
+    (tmp_cwd / "options.json").write_text('{"rpm":{"dnf":{"baseos":{"enabled":"0"}}}}')
+    with mock.patch("hermeto.core.package_managers.rpm.main._createrepo"):
+        invoke_expecting_success(app, ["inject-files", ".", "--backend-options", "options.json"])
+    x86 = ConfigParser()
+    x86.read(rpm / "x86_64/repos.d/hermeto.repo")
+    assert x86["baseos"]["enabled"] == "0"
+    arm = ConfigParser()
+    arm.read(rpm / "aarch64/repos.d/hermeto.repo")
+    assert arm.sections() == ["appstream"]
+    assert "enabled" not in arm["appstream"]
+
+
+def test_rpm_override_case_and_literal_percent(tmp_cwd: Path) -> None:
+    arch = tmp_cwd / "deps/rpm/x86_64"
+    (arch / "baseos").mkdir(parents=True)
+    config = BuildConfig(
+        environment_variables=[],
+        project_files=[],
+        options={"rpm": {"dnf": {"baseos": {"enabled": 1}}}},
+    )
+    (tmp_cwd / ".build-config.json").write_text(config.model_dump_json())
+    (tmp_cwd / "options.json").write_text(
+        '{"rpm":{"dnf":{"baseos":{"ENABLED":0,"name":"100% local"}}}}'
+    )
+    with mock.patch("hermeto.core.package_managers.rpm.main._createrepo"):
+        invoke_expecting_success(app, ["inject-files", ".", "--backend-options", "options.json"])
+    repo = ConfigParser(interpolation=None)
+    repo.read(arch / "repos.d/hermeto.repo")
+    assert repo["baseos"]["enabled"] == "0"
+    assert repo["baseos"]["name"] == "100% local"
+
+
+def test_conflicting_rpm_overrides_preserve_project(tmp_cwd: Path) -> None:
+    (tmp_cwd / "deps/rpm/x86_64/baseos").mkdir(parents=True)
+    project = tmp_cwd / "project"
+    project.write_text("original")
+    config = BuildConfig(
+        environment_variables=[],
+        project_files=[ProjectFile(abspath=project, template="changed")],
+    )
+    (tmp_cwd / ".build-config.json").write_text(config.model_dump_json())
+    (tmp_cwd / "options.json").write_text('{"rpm":{"dnf":{"baseos":{"enabled":1,"ENABLED":0}}}}')
+    invoke_expecting_invalid_usage(
+        app, ["inject-files", ".", "--backend-options", "options.json"], ExitError.ERR_INVALID_INPUT
+    )
+    assert project.read_text() == "original"

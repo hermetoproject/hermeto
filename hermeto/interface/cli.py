@@ -38,6 +38,7 @@ from hermeto.core.resolver import (
     get_experimental_backends,
     get_supported_backends,
     inject_files_post,
+    inject_files_pre,
     resolve_packages,
 )
 from hermeto.core.rooted_path import RootedPath
@@ -538,12 +539,30 @@ def generate_env(
 @app.command()
 @handle_errors
 def inject_files(
+    backend_options: Path | None = typer.Option(
+        None, "--backend-options", help="JSON file with RPM repository overrides."
+    ),
     from_output_dir: Path = FROM_OUTPUT_DIR_ARG,
     for_output_dir: Path | None = FOR_OUTPUT_DIR_OPTION,
 ) -> None:
     """Inject the project files needed to use the fetched dependencies."""
+    _inject_files(from_output_dir, for_output_dir, backend_options)
+
+
+def _inject_files(
+    from_output_dir: Path, for_output_dir: Path | None, backend_options: Path | None
+) -> None:
     for_output_dir = for_output_dir or from_output_dir
     fetch_deps_output = _get_build_config(from_output_dir)
+
+    if backend_options is not None:
+        try:
+            overrides = parse_user_input(
+                BackendOptions.model_validate_json, backend_options.read_bytes()
+            )
+        except OSError as exc:
+            raise InvalidInput(f"Cannot read backend options: {exc}") from exc
+        inject_files_pre(from_output_dir, overrides, fetch_deps_output)
 
     for project_file in fetch_deps_output.project_files:
         if project_file.abspath.exists():

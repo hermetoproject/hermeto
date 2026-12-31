@@ -159,6 +159,18 @@ on the individual projects.
 }
 ```
 
+To change individual settings for one injection, run
+`hermeto inject-files ./hermeto-output --backend-options overrides.json`.
+For example, put the following in `overrides.json`.
+
+```json
+{"rpm": {"dnf": {"baseos": {"enabled": "0"}}}}
+```
+
+Other saved values and the generated local repository URL remain intact.
+Hermeto leaves the build configuration unchanged. Unknown repository IDs
+produce a warning at fetch time and an error in the override file.
+
 *⚠ Hermeto may overwrite existing files. Please make sure you have no
 un-committed changes (that you are not prepared to lose) when calling
 inject-files.*

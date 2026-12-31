@@ -6,6 +6,7 @@ import logging
 import shlex
 import ssl
 from configparser import ConfigParser
+from configparser import Error as ConfigError
 from dataclasses import dataclass
 from functools import partial
 from os import PathLike
@@ -20,10 +21,12 @@ from hermeto import APP_NAME
 from hermeto.core.config import get_config
 from hermeto.core.errors import (
     ChecksumVerificationFailed,
+    InvalidInput,
     InvalidLockfileFormat,
     LockfileNotFound,
 )
 from hermeto.core.models.input import (
+    BackendOptions,
     ExtraOptions,
     Request,
     RpmBinaryFilters,
@@ -45,6 +48,8 @@ DEFAULT_PACKAGE_DIR = "deps/rpm"
 
 # RPM repository names collected across all output architectures.
 RepositoryIds = set[str]
+# Saved build configuration options keyed by backend name.
+BuildOptions = dict[str, Any]
 
 
 @dataclass
@@ -453,6 +458,28 @@ def repository_ids(output_dir: Path) -> RepositoryIds:
         for entry in (output_dir / DEFAULT_PACKAGE_DIR).glob("*/*")
         if entry.is_dir() and entry.name != "repos.d"
     }
+
+
+def apply_overrides(output_dir: Path, overrides: BackendOptions, options: BuildOptions) -> None:
+    """Validate repository IDs before modifying the in-memory injection settings."""
+    if "rpm" not in overrides.model_fields_set:
+        return
+    ids = repository_ids(output_dir)
+    if not ids:
+        raise InvalidInput("Fetch RPM repositories before applying RPM overrides.")
+    unknown = overrides.rpm.dnf.keys() - ids - {"main"}
+    if unknown:
+        raise InvalidInput(f"Check unknown RPM repository IDs: {', '.join(sorted(unknown))}")
+    saved = options.setdefault("rpm", {}).setdefault("dnf", {})
+    # Parse each layer separately so overrides use the writer's case-insensitive keys.
+    merged = _Repofile(interpolation=None)
+    try:
+        merged.read_dict({repo: saved[repo] for repo in ids & saved.keys()})
+        merged.read_dict(overrides.rpm.dnf)
+    except (ConfigError, ValueError, TypeError) as exc:
+        raise InvalidInput(f"Check the RPM repository settings: {exc}") from exc
+    for repo in merged.sections():
+        saved[repo] = dict(merged[repo])
 
 
 def inject_files_post(from_output_dir: Path, for_output_dir: Path, **kwargs: Any) -> None:

@@ -5,8 +5,8 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from hermeto import APP_NAME
-from hermeto.core.models.input import PackageManagerType, Request
-from hermeto.core.models.output import RequestOutput
+from hermeto.core.models.input import BackendOptions, PackageManagerType, Request
+from hermeto.core.models.output import BuildConfig, RequestOutput
 from hermeto.core.package_managers import (
     bundler,
     cargo,
@@ -82,6 +82,15 @@ def _resolve_packages(request: Request) -> RequestOutput:
     requested_types = set(pkg.type for pkg in request.packages)
     pkg_managers = [_supported_package_managers[type_] for type_ in sorted(requested_types)]
     return sum([pkg_manager(request) for pkg_manager in pkg_managers], RequestOutput.empty())
+
+
+def inject_files_pre(
+    output_dir: Path, overrides: BackendOptions, build_config: BuildConfig
+) -> None:
+    """Apply backend overrides in memory before writing any project files."""
+    options = build_config.options or {}
+    rpm.apply_overrides(output_dir, overrides, options)
+    build_config.options = options
 
 
 def inject_files_post(from_output_dir: Path, for_output_dir: Path, **kwargs: Any) -> None:
